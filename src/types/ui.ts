@@ -6,14 +6,17 @@
  * 模态框类型
  */
 export type ModalType =
-  | 'create'
-  | 'edit'
   | 'delete'
   | 'export'
   | 'settings'
   | 'share'
   | 'recycleBin'
   | null;
+
+/**
+ * 两栏详情区模式：只读 / 编辑 / 新建
+ */
+export type DetailMode = 'view' | 'edit' | 'create';
 
 /**
  * 面板状态

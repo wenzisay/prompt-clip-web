@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { CommandPalette } from '@/components/command';
 import { RecycleModal } from '@/components/recycle';
 import { MetadataRepairPrompt, SettingsModal } from '@/components/settings';
-import { DetailPanel, Sidebar, TopBar } from '@/components/layout';
+import { Sidebar, TopBar } from '@/components/layout';
 import { DEFAULT_HISTORY_SETTINGS, useSettingsStore } from '@/stores/settingsStore';
 import { useFileStore } from '@/stores/fileStore';
 import { useMetadataRepairStore } from '@/stores/metadataRepairStore';
@@ -19,9 +19,10 @@ import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { usePromptLazyLoad } from '@/hooks/usePromptLazyLoad';
 import { usePromptLoader } from '@/hooks/usePromptLoader';
 import { useWorkspaceFileWatcher } from '@/hooks/useWorkspaceFileWatcher';
-import { CreateModal } from './CreateModal';
 import { DeleteConfirm } from './DeleteConfirm';
 import { PromptGrid } from './PromptGrid';
+import { PromptSplitView } from './PromptSplitView';
+import { UnsavedChangesModal } from './UnsavedChangesModal';
 
 const ExportModal = lazy(() =>
   import('@/components/export/ExportModal').then((module) => ({
@@ -36,7 +37,7 @@ const ShareImageModal = lazy(() =>
 
 export function PromptManagerPage() {
   const { workspace } = useFileStore();
-  const { modalType, selectedPromptId, deletingPromptId, openModal, addToast } = useUIStore();
+  const { modalType, deletingPromptId, isDetailOpen, openModal, addToast } = useUIStore();
   const { prompts, isLoading: isPromptLoading } = usePromptStore();
   const { locale, setHistorySettings, setShareAuthorName } = useSettingsStore();
   const { setTags } = useTagStore();
@@ -98,25 +99,31 @@ export function PromptManagerPage() {
     }
   };
 
-  const editingPromptId = modalType === 'edit' ? selectedPromptId : null;
   const deletingPrompt = prompts.find((prompt) => prompt.id === deletingPromptId);
 
   return (
     <div className="h-screen w-screen flex flex-col">
       <div className="flex-1 flex overflow-hidden">
-        <Sidebar />
+        <Sidebar
+          onSelectSection={(section) => {
+            const ui = useUIStore.getState();
+            ui.requestLeaveEdit(() => ui.setAppSection(section));
+          }}
+        />
         <main className="flex-1 flex flex-col overflow-hidden">
           <TopBar />
-          <div className="flex-1 min-h-0 px-6 pb-6 pt-4 bg-bg">
-            <PromptGrid isLoading={isPromptLoading} />
-          </div>
+          {isDetailOpen ? (
+            <div className="flex-1 min-h-0 bg-bg">
+              <PromptSplitView />
+            </div>
+          ) : (
+            <div className="flex-1 min-h-0 px-6 pb-6 pt-4 bg-bg">
+              <PromptGrid isLoading={isPromptLoading} />
+            </div>
+          )}
         </main>
       </div>
-      <DetailPanel />
-      <CreateModal
-        editingPromptId={editingPromptId}
-        key={`modal-${modalType}-${editingPromptId}`}
-      />
+      <UnsavedChangesModal />
       {deletingPrompt && (
         <DeleteConfirm promptId={deletingPrompt.id} promptTitle={deletingPrompt.title} />
       )}

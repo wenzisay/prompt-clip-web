@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AnnotationSummaryIndicator, HistoryAction, PromptContentView } from './DetailPanel';
+import { AnnotationSummaryIndicator, HistoryAction, PromptContentView } from './PromptDetailView';
 
 afterEach(() => {
   cleanup();

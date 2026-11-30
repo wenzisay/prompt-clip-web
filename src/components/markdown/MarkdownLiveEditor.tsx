@@ -1,5 +1,6 @@
 import {
   forwardRef,
+  type ReactNode,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -39,6 +40,8 @@ export interface MarkdownLiveEditorProps {
   locale?: Locale;
   protectFrontmatter?: boolean;
   showToolbar?: boolean;
+  /** 放到格式工具栏最右侧的控件 */
+  toolbarEnd?: ReactNode;
 }
 
 export interface MarkdownLiveEditorHandle {
@@ -77,6 +80,7 @@ export const MarkdownLiveEditor = forwardRef<MarkdownLiveEditorHandle, MarkdownL
       locale = 'zh-CN',
       protectFrontmatter = false,
       showToolbar = true,
+      toolbarEnd,
     },
     ref
   ) {
@@ -263,6 +267,7 @@ export const MarkdownLiveEditor = forwardRef<MarkdownLiveEditorHandle, MarkdownL
             locale={locale}
             disabled={disabled}
             onCommand={runInsert}
+            endSlot={toolbarEnd}
           />
         )}
         <div ref={shellRef} className="relative min-h-0 flex-1">

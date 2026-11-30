@@ -112,4 +112,29 @@ describe('useQuickSearchBridge', () => {
     // 而非仅 window.show/setFocus（无法唤醒未在前台的应用）
     expect(invokeMock).toHaveBeenCalledWith('focus_main_window');
   });
+
+  it('asks for confirmation on open-detail while editing with unsaved changes', async () => {
+    (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
+    invokeMock.mockResolvedValue(undefined);
+    useUIStore.setState({
+      isDetailOpen: true,
+      selectedPromptId: 'editing',
+      detailMode: 'edit',
+      isEditorDirty: true,
+      pendingLeaveAction: null,
+    });
+
+    render(<HookHost />);
+    await waitFor(() => {
+      expect(listeners.has(QS_OPEN_DETAIL)).toBe(true);
+    });
+    await listeners.get(QS_OPEN_DETAIL)!({ payload: 'prompt-123' });
+
+    expect(useUIStore.getState().selectedPromptId).toBe('editing');
+    expect(useUIStore.getState().pendingLeaveAction).not.toBeNull();
+
+    await useUIStore.getState().resolvePendingLeave('discard');
+    expect(useUIStore.getState().selectedPromptId).toBe('prompt-123');
+    useUIStore.setState({ detailMode: 'view', isEditorDirty: false });
+  });
 });

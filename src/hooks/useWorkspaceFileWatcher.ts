@@ -11,6 +11,38 @@ import { useFileStore } from '@/stores/fileStore';
 import { usePromptStore } from '@/stores/promptStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useUIStore } from '@/stores/uiStore';
+import { messages } from '@/i18n';
+import { pickNeighborAfterRemoval } from '@/utils/promptNavigation';
+
+/**
+ * 当前选中的 Prompt 被外部删除时：
+ * - 两栏只读：选中邻居（没有则回网格），并提示
+ * - 编辑中：不切换，由编辑表单显示「源文件已被删除」
+ * - 新建中：不处理（取消新建时由详情区兜底）
+ * - 网格：清掉选中
+ */
+export function handleSelectedPromptRemoval(previousIds: string[], currentIds: string[]): void {
+  const ui = useUIStore.getState();
+  const selectedId = ui.selectedPromptId;
+  const current = new Set(currentIds);
+  if (!selectedId || current.has(selectedId)) return;
+
+  if (ui.isDetailOpen && ui.detailMode !== 'view') return;
+
+  if (!ui.isDetailOpen) {
+    ui.selectAfterRemoval(null);
+    return;
+  }
+
+  const candidates = previousIds.filter((id) => id === selectedId || current.has(id));
+  ui.selectAfterRemoval(pickNeighborAfterRemoval(candidates, selectedId));
+  const locale = useSettingsStore.getState().locale;
+  ui.addToast({
+    type: 'info',
+    message: messages[locale].app.promptRemovedExternally,
+    duration: 3000,
+  });
+}
 
 export function useWorkspaceFileWatcher(): void {
   const workspace = useFileStore((state) => state.workspace);
@@ -57,6 +89,8 @@ export function useWorkspaceFileWatcher(): void {
           const prompts = await PromptService.loadPrompts(fileRepository, workspace);
           if (!isActive) return;
 
+          // 重载前的列表顺序，用来给被外部删除的当前条找邻居
+          const previousIds = usePromptStore.getState().filteredPrompts.map((prompt) => prompt.id);
           await usePromptStore.getState().setPrompts(prompts);
           if (newlyCreatedPaths.size > 0) {
             try {
@@ -72,10 +106,7 @@ export function useWorkspaceFileWatcher(): void {
               console.error('Failed to scan new prompt metadata:', error);
             }
           }
-          const selectedPromptId = useUIStore.getState().selectedPromptId;
-          if (selectedPromptId && !prompts.some((prompt) => prompt.id === selectedPromptId)) {
-            useUIStore.getState().setSelectedPrompt(null);
-          }
+          handleSelectedPromptRemoval(previousIds, prompts.map((prompt) => prompt.id));
         } while (hasPendingReload && isActive);
       } catch (error) {
         if (!isActive) return;
