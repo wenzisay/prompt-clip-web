@@ -7,6 +7,8 @@ interface MarkdownModeToggleProps {
   locale?: Locale;
   mode: MarkdownViewMode;
   onModeChange: (mode: MarkdownViewMode) => void;
+  /** sm 用于嵌在格式工具栏内部，按钮高度与工具栏对齐 */
+  size?: 'md' | 'sm';
   className?: string;
 }
 
@@ -23,13 +25,19 @@ export function MarkdownModeToggle({
   locale = 'zh-CN',
   mode,
   onModeChange,
+  size = 'md',
   className = '',
 }: MarkdownModeToggleProps) {
   const t = messages[locale];
+  const buttonSizeClass = size === 'sm' ? 'h-7 w-7' : 'h-8 w-8';
+  const containerClass =
+    size === 'sm'
+      ? 'inline-flex rounded-md bg-surface/70 p-0.5'
+      : 'inline-flex rounded-lg border border-border bg-surface-container p-0.5';
 
   return (
     <div
-      className={`inline-flex rounded-lg border border-border bg-surface-container p-0.5 ${className}`}
+      className={`${containerClass} ${className}`}
       role="group"
       aria-label={t.app.toggleMarkdownMode}
     >
@@ -47,7 +55,7 @@ export function MarkdownModeToggle({
             title={label}
             onClick={() => onModeChange(option.mode)}
             className={`
-              inline-flex h-8 w-8 items-center justify-center rounded-md
+              inline-flex ${buttonSizeClass} items-center justify-center rounded-md
               transition-colors
               ${isSelected
                 ? 'bg-accent text-white shadow-card'

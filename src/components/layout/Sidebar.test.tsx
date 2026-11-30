@@ -250,3 +250,33 @@ describe('Sidebar Skills agents list', () => {
     expect(screen.getByTestId('agent-count-agents-skills').textContent).toBe('2');
   });
 });
+
+describe('Sidebar unsaved-changes guard', () => {
+  beforeEach(() => {
+    runtime.isDesktop = true;
+    useUIStore.setState({
+      appSection: 'prompts',
+      modalType: null,
+      isDetailOpen: true,
+      selectedPromptId: 'a',
+      detailMode: 'edit',
+      isEditorDirty: true,
+      pendingLeaveAction: null,
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    useUIStore.setState({ detailMode: 'view', isEditorDirty: false, pendingLeaveAction: null });
+  });
+
+  it('asks before switching folders while editing with unsaved changes', () => {
+    render(<Sidebar />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Expand data folder details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Switch folder' }));
+
+    expect(useUIStore.getState().pendingLeaveAction).not.toBeNull();
+    expect(useUIStore.getState().isDetailOpen).toBe(true);
+  });
+});

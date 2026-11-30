@@ -123,7 +123,10 @@ export function TopBar() {
         <IconButton
           icon="add"
           label={t.app.createPrompt}
-          onClick={() => openModal('create')}
+          onClick={() => {
+            const ui = useUIStore.getState();
+            ui.requestLeaveEdit(ui.startCreatePrompt);
+          }}
           variant="primary"
           size="sm"
         />

@@ -88,10 +88,10 @@ export function TagSelect({ selectedTags, onChange }: TagSelectProps) {
           <button
             type="button"
             onClick={() => setIsAdding(true)}
-            className="inline-flex items-center gap-1 rounded-md border border-dashed border-[var(--border-strong)] px-2.5 py-1 text-sm font-medium text-muted transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent"
+            className="inline-flex items-center gap-0.5 rounded-md border border-dashed border-[var(--border-strong)] px-2 py-0.5 text-xs font-medium text-muted transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent"
           >
-            <span className="material-symbols-outlined text-base">add</span>
-            {t.app.add}
+            <span className="material-symbols-outlined text-sm">add</span>
+            {t.app.addTag}
           </button>
         )}
 

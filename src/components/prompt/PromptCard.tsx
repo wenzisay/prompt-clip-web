@@ -58,7 +58,14 @@ export const PromptCard = memo(function PromptCard({
   onMenuOpenChange,
 }: PromptCardProps) {
   const { locale, t } = useTranslation();
-  const { setSelectedPrompt, openModal, selectedPromptIds, toggleSelectPrompt } = useUIStore();
+  const {
+    openPromptDetail,
+    openModal,
+    openShareModal,
+    startEditPrompt,
+    selectedPromptIds,
+    toggleSelectPrompt,
+  } = useUIStore();
   const { updatePrompt } = usePromptStore();
   const { workspace } = useFileStore();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -72,9 +79,9 @@ export const PromptCard = memo(function PromptCard({
 
   const createdDateTime = formatDateTime(getPromptCardDate(prompt));
 
-  // 点击卡片打开详情
+  // 点击卡片进入两栏详情
   const handleClick = () => {
-    setSelectedPrompt(prompt.id);
+    openPromptDetail(prompt.id);
   };
 
   const handleCopy = async (e: React.MouseEvent) => {
@@ -125,8 +132,7 @@ export const PromptCard = memo(function PromptCard({
 
   const handleShare = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setSelectedPrompt(prompt.id);
-    openModal('share');
+    openShareModal(prompt.id);
     setMenuOpen(false);
   };
 
@@ -139,8 +145,7 @@ export const PromptCard = memo(function PromptCard({
   // 编辑
   const handleEdit = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setSelectedPrompt(prompt.id);
-    openModal('edit');
+    startEditPrompt(prompt.id);
     setMenuOpen(false);
   };
 
@@ -300,7 +305,8 @@ export interface PromptCardActionsMenuProps {
   locale: Locale;
   onDelete: (event: React.MouseEvent) => void;
   onEdit: (event: React.MouseEvent) => void;
-  onSelect: (event: React.MouseEvent) => void;
+  /** 不传则不显示「选择」项（两栏列表中不支持批量选择） */
+  onSelect?: (event: React.MouseEvent) => void;
   onShare: (event: React.MouseEvent) => void;
   onTogglePin: (event: React.MouseEvent) => void | Promise<void>;
 }
@@ -319,11 +325,13 @@ export function PromptCardActionsMenu({
 
   return (
     <div className="absolute right-0 top-full z-40 mt-1 w-36 rounded-lg border border-border bg-surface py-1 shadow-card">
-      <PromptMenuButton
-        icon={isSelected ? 'check_box' : 'check_box_outline_blank'}
-        label={isSelected ? t.app.deselect : t.app.select}
-        onClick={onSelect}
-      />
+      {onSelect && (
+        <PromptMenuButton
+          icon={isSelected ? 'check_box' : 'check_box_outline_blank'}
+          label={isSelected ? t.app.deselect : t.app.select}
+          onClick={onSelect}
+        />
+      )}
       <PromptMenuButton
         icon={isPinned ? 'star' : 'star_border'}
         label={isPinned ? t.app.unfavorite : t.app.favorite}

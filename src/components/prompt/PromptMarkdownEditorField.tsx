@@ -51,6 +51,24 @@ export function PromptMarkdownEditorField({
     ? 'h-full min-h-0 flex-1'
     : 'min-h-[320px] flex-1';
 
+  const toolbarControls = (
+    <>
+      <span className="mx-0.5 h-5 w-px bg-border" aria-hidden="true" />
+      <MarkdownModeToggle locale={locale} mode={mode} onModeChange={onModeChange} size="sm" />
+      <button
+        type="button"
+        aria-label={fullscreenLabel}
+        title={fullscreenLabel}
+        onClick={() => setIsFullscreen((current) => !current)}
+        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-dim hover:text-fg"
+      >
+        <span className="material-symbols-outlined text-lg" aria-hidden="true">
+          {fullscreenIcon}
+        </span>
+      </button>
+    </>
+  );
+
   return (
     <div
       className={
@@ -59,26 +77,6 @@ export function PromptMarkdownEditorField({
           : 'flex min-h-[360px] flex-1 flex-col'
       }
     >
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <label htmlFor="prompt-content" className="block text-sm font-medium text-fg">
-          {t.app.content} <span className="text-red-500">*</span>
-        </label>
-        <div className="flex items-center gap-2">
-          <MarkdownModeToggle locale={locale} mode={mode} onModeChange={onModeChange} />
-          <button
-            type="button"
-            aria-label={fullscreenLabel}
-            title={fullscreenLabel}
-            onClick={() => setIsFullscreen((current) => !current)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface-container text-muted transition-colors hover:bg-surface-dim hover:text-fg"
-          >
-            <span className="material-symbols-outlined text-xl" aria-hidden="true">
-              {fullscreenIcon}
-            </span>
-          </button>
-        </div>
-      </div>
-
       <Suspense
         fallback={
           <div
@@ -97,6 +95,7 @@ export function PromptMarkdownEditorField({
           placeholder={t.app.contentPlaceholder}
           locale={locale}
           className={editorClassName}
+          toolbarEnd={toolbarControls}
         />
       </Suspense>
 

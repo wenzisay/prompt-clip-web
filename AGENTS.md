@@ -190,7 +190,10 @@ function Component() {
 3. 解析 YAML frontmatter → 构建 Prompt 对象数组 → 存入 Zustand store
 4. 同时构建 FlexSearch 内存索引（标题 + 内容 + 标签三个加权索引）
 5. 从所有 Prompt 的 tags 字段动态提取标签树
-6. **无文件监听**——手动在文件夹中增删文件需刷新页面才能生效
+6. 文件监听：`useWorkspaceFileWatcher` 监听数据目录变化并重新加载（可在设置中关闭）
+7. 列表交互：网格点卡片 → 两栏（`PromptSplitView`：左 `PromptList`，右 `PromptDetailPane`）；
+   查看/编辑/新建都在右栏原地完成，状态在 `uiStore` 的 `isDetailOpen` / `detailMode`；
+   离开编辑态统一走 `uiStore.requestLeaveEdit`（有未保存修改时弹确认框）
 
 ## Cursor Cloud specific instructions
 
