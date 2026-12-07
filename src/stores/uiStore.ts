@@ -26,6 +26,8 @@ interface UIState {
   createOrigin: CreateOrigin | null;
   /** 批量选中的 Prompt IDs */
   selectedPromptIds: string[];
+  /** 当前正在拖拽打标的 Prompt IDs（兼作 WKWebView dragover 阶段的回退源） */
+  draggingPromptIds: string[];
 
   /** 当前打开的模态框类型 */
   modalType: ModalType;
@@ -79,6 +81,10 @@ interface UIState {
   clearSelection: () => void;
   /** 全选/取消全选 */
   toggleSelectAll: (promptIds: string[]) => void;
+  /** 设置正在拖拽的 Prompt IDs */
+  setDraggingPromptIds: (promptIds: string[]) => void;
+  /** 清空拖拽状态 */
+  clearDraggingPromptIds: () => void;
 
   /** 打开模态框 */
   openModal: (type: ModalType, promptId?: string) => void;
@@ -110,6 +116,7 @@ export const useUIStore = create<UIState>((set, get) => ({
   detailMode: 'view',
   createOrigin: null,
   selectedPromptIds: [],
+  draggingPromptIds: [],
   modalType: null,
   settingsInitialTab: 'general',
   deletingPromptId: null,
@@ -267,6 +274,14 @@ export const useUIStore = create<UIState>((set, get) => ({
         selectedPromptIds: allSelected ? [] : [...promptIds],
       };
     });
+  },
+
+  setDraggingPromptIds: (promptIds) => {
+    set({ draggingPromptIds: Array.from(new Set(promptIds.filter(Boolean))) });
+  },
+
+  clearDraggingPromptIds: () => {
+    set({ draggingPromptIds: [] });
   },
 
   openModal: (type, promptId) => {

@@ -5,6 +5,7 @@ import { PromptListItem } from './PromptListItem';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useFileStore } from '@/stores/fileStore';
 import { useUIStore } from '@/stores/uiStore';
+import { PROMPT_DRAG_MIME_TYPE } from '@/utils/promptDrag';
 
 function createPrompt(overrides: Partial<Prompt> = {}): Prompt {
   return {
@@ -91,5 +92,26 @@ describe('PromptListItem', () => {
     expect(state.modalType).toBe('share');
     expect(state.selectedPromptId).toBe('p1');
     expect(state.isDetailOpen).toBe(false);
+  });
+
+  it('starts and clears drag payload when dragging a prompt list item', () => {
+    useFileStore.setState({
+      workspace: { id: 'ws-1', name: 'prompts', platform: 'desktop', path: '/workspace' },
+    });
+    render(<PromptListItem prompt={createPrompt()} isActive={false} onSelect={vi.fn()} />);
+
+    const item = screen.getByTestId('prompt-list-item');
+    expect(item.getAttribute('draggable')).toBe('true');
+
+    const setData = vi.fn();
+    fireEvent.dragStart(item, {
+      dataTransfer: { effectAllowed: 'none', setData },
+    });
+
+    expect(useUIStore.getState().draggingPromptIds).toEqual(['p1']);
+    expect(setData).toHaveBeenCalledWith(PROMPT_DRAG_MIME_TYPE, '["p1"]');
+
+    fireEvent.dragEnd(item);
+    expect(useUIStore.getState().draggingPromptIds).toEqual([]);
   });
 });

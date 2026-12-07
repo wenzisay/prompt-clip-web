@@ -7,9 +7,18 @@ interface TagSelectProps {
   selectedTags: string[];
   /** 标签变化回调 */
   onChange: (tags: string[]) => void;
+  /** 保存中等场景临时禁用操作（不改变布局，避免闪烁） */
+  disabled?: boolean;
+  /** 只读展示（隐藏增删控件） */
+  readOnly?: boolean;
 }
 
-export function TagSelect({ selectedTags, onChange }: TagSelectProps) {
+export function TagSelect({
+  selectedTags,
+  onChange,
+  disabled = false,
+  readOnly = false,
+}: TagSelectProps) {
   const { t } = useTranslation();
   const [input, setInput] = useState('');
   const [isAdding, setIsAdding] = useState(false);
@@ -29,6 +38,7 @@ export function TagSelect({ selectedTags, onChange }: TagSelectProps) {
 
   // 添加标签
   const handleAddTag = (value = input) => {
+    if (disabled || readOnly) return;
     const tag = normalizeTag(value);
     addTag(tag);
     setInput('');
@@ -43,6 +53,7 @@ export function TagSelect({ selectedTags, onChange }: TagSelectProps) {
 
   // 移除标签
   const handleRemoveTag = (tag: string) => {
+    if (disabled || readOnly) return;
     onChange(selectedTags.filter((t) => t !== tag));
   };
 
@@ -72,30 +83,34 @@ export function TagSelect({ selectedTags, onChange }: TagSelectProps) {
             `}
           >
             {tag.replace(/^#/, '')}
-            <button
-              type="button"
-              onClick={() => handleRemoveTag(tag)}
-              className="inline-flex h-4 w-4 items-center justify-center rounded-sm opacity-70 transition-opacity hover:opacity-100"
-              aria-label={t.app.removeTagAria(tag)}
-              title={t.app.removeTag}
-            >
-              <span className="material-symbols-outlined text-sm">close</span>
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => handleRemoveTag(tag)}
+                className="inline-flex h-4 w-4 items-center justify-center rounded-sm opacity-70 transition-opacity hover:opacity-100 disabled:pointer-events-none disabled:opacity-40"
+                aria-label={t.app.removeTagAria(tag)}
+                title={t.app.removeTag}
+              >
+                <span className="material-symbols-outlined text-sm">close</span>
+              </button>
+            )}
           </span>
         ))}
 
-        {!isAdding && (
+        {!readOnly && !isAdding && (
           <button
             type="button"
+            disabled={disabled}
             onClick={() => setIsAdding(true)}
-            className="inline-flex items-center gap-0.5 rounded-md border border-dashed border-[var(--border-strong)] px-2 py-0.5 text-xs font-medium text-muted transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent"
+            className="inline-flex items-center gap-0.5 rounded-md border border-dashed border-[var(--border-strong)] px-2 py-0.5 text-xs font-medium text-muted transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent disabled:pointer-events-none disabled:opacity-50"
           >
             <span className="material-symbols-outlined text-sm">add</span>
             {t.app.addTag}
           </button>
         )}
 
-        {isAdding && (
+        {!readOnly && isAdding && (
           <input
             ref={inputRef}
             type="text"

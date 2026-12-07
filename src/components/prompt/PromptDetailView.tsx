@@ -10,9 +10,11 @@ import { usePromptStore } from '@/stores/promptStore';
 import { useFileStore } from '@/stores/fileStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useAnnotationStore } from '@/stores/annotationStore';
+import { useUIStore } from '@/stores/uiStore';
 import { countChars } from '@/utils/markdown';
 import { PromptService } from '@/services/promptService';
 import { fileRepository } from '@/services/fileRepository';
+import { TagSelect } from '@/components/tag';
 import type { Prompt } from '@/types/prompt';
 import { HistoryModal } from './HistoryModal';
 import { AnnotationPanel } from './AnnotationPanel';
@@ -33,7 +35,9 @@ export function PromptDetailView({ prompt, onEdit }: PromptDetailViewProps) {
   const isHistoryEnabled = useSettingsStore((state) => state.historySettings.enabled);
   const annotationPromptId = useAnnotationStore((state) => state.promptId);
   const annotationCount = useAnnotationStore((state) => state.annotations.length);
+  const addToast = useUIStore((state) => state.addToast);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isUpdatingTags, setIsUpdatingTags] = useState(false);
   const [contentMode, setContentMode] = useState<MarkdownDetailViewMode>('preview');
   const annotationSectionRef = useRef<HTMLDivElement | null>(null);
 
@@ -64,6 +68,29 @@ export function PromptDetailView({ prompt, onEdit }: PromptDetailViewProps) {
     updatePrompt(updated);
   };
 
+  const handleTagsChange = async (nextTags: string[]) => {
+    if (!workspace || isUpdatingTags) return;
+    setIsUpdatingTags(true);
+    try {
+      const updated = await PromptService.updatePromptTags(
+        fileRepository,
+        workspace,
+        prompt,
+        nextTags
+      );
+      updatePrompt(updated);
+    } catch (error) {
+      console.error('Failed to update prompt tags:', error);
+      addToast({
+        type: 'error',
+        message: t.app.tagUpdateFailed,
+        duration: 3000,
+      });
+    } finally {
+      setIsUpdatingTags(false);
+    }
+  };
+
   const handleScrollToAnnotations = () => {
     annotationSectionRef.current?.scrollIntoView({
       behavior: 'smooth',
@@ -78,22 +105,15 @@ export function PromptDetailView({ prompt, onEdit }: PromptDetailViewProps) {
           {prompt.title}
         </h1>
 
-        {/* 标签 */}
-        {prompt.tags.length > 0 && (
-          <div className="mb-5 flex flex-wrap gap-2">
-            {prompt.tags.map((tag, index) => (
-              <span
-                key={tag}
-                className={`
-                  inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium
-                  ${index % 2 === 0 ? 'bg-blue-50 text-accent' : 'bg-purple-50 text-tertiary'}
-                `}
-              >
-                {tag.replace(/^#/, '')}
-              </span>
-            ))}
-          </div>
-        )}
+        {/* 标签：查看态可直接原地增删 */}
+        <div className="mb-5">
+          <TagSelect
+            selectedTags={prompt.tags}
+            readOnly={!workspace}
+            disabled={isUpdatingTags}
+            onChange={(nextTags) => void handleTagsChange(nextTags)}
+          />
+        </div>
 
         {/* 元数据 */}
         <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border pb-5 text-xs leading-none text-muted">

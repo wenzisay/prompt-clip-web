@@ -93,6 +93,12 @@ export const messages = {
       addTag: '添加标签',
       removeTag: '移除标签',
       removeTagAria: (tag: string) => `移除标签 ${tag}`,
+      dragTagAdded: (tag: string, count: number) =>
+        count > 1 ? `已为 ${count} 条笔记添加标签 #${tag}` : `已添加标签 #${tag}`,
+      dragTagAlreadyExists: (tag: string, count: number) =>
+        count > 1 ? `所选笔记均已有标签 #${tag}` : `已有标签 #${tag}`,
+      dragTagFailed: '添加标签失败，请重试',
+      tagUpdateFailed: '更新标签失败，请重试',
       contentPlaceholder: '输入 Prompt 内容...',
       promptContent: 'Prompt 内容',
       enterTitle: '请输入标题',
@@ -835,6 +841,12 @@ export const messages = {
       addTag: '新增標籤',
       removeTag: '移除標籤',
       removeTagAria: (tag: string) => `移除標籤 ${tag}`,
+      dragTagAdded: (tag: string, count: number) =>
+        count > 1 ? `已為 ${count} 則筆記新增標籤 #${tag}` : `已新增標籤 #${tag}`,
+      dragTagAlreadyExists: (tag: string, count: number) =>
+        count > 1 ? `所選筆記均已有標籤 #${tag}` : `已有標籤 #${tag}`,
+      dragTagFailed: '新增標籤失敗，請重試',
+      tagUpdateFailed: '更新標籤失敗，請重試',
       contentPlaceholder: '輸入 Prompt 內容...',
       promptContent: 'Prompt 內容',
       enterTitle: '請輸入標題',
@@ -1578,6 +1590,12 @@ export const messages = {
       addTag: 'Add tag',
       removeTag: 'Remove tag',
       removeTagAria: (tag: string) => `Remove tag ${tag}`,
+      dragTagAdded: (tag: string, count: number) =>
+        count > 1 ? `Added tag #${tag} to ${count} notes` : `Added tag #${tag}`,
+      dragTagAlreadyExists: (tag: string, count: number) =>
+        count > 1 ? `Selected notes already have #${tag}` : `Already tagged with #${tag}`,
+      dragTagFailed: 'Failed to add tag',
+      tagUpdateFailed: 'Failed to update tags',
       contentPlaceholder: 'Enter prompt content...',
       promptContent: 'Prompt content',
       enterTitle: 'Enter a title',
@@ -2343,6 +2361,12 @@ export const messages = {
       addTag: 'タグを追加',
       removeTag: 'タグを削除',
       removeTagAria: (tag: string) => `タグ ${tag} を削除`,
+      dragTagAdded: (tag: string, count: number) =>
+        count > 1 ? `${count} 件のノートにタグ #${tag} を追加しました` : `タグ #${tag} を追加しました`,
+      dragTagAlreadyExists: (tag: string, count: number) =>
+        count > 1 ? `選択したノートにはすでに #${tag} が付いています` : `すでにタグ #${tag} が付いています`,
+      dragTagFailed: 'タグの追加に失敗しました',
+      tagUpdateFailed: 'タグの更新に失敗しました',
       contentPlaceholder: 'Prompt 内容を入力...',
       promptContent: 'Prompt 内容',
       enterTitle: 'タイトルを入力してください',

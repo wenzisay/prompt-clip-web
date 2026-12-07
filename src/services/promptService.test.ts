@@ -1224,4 +1224,35 @@ describe('PromptService head-only loading and ensureContent', () => {
     expect(b.content).toBe('Body');
     expect(c.content).toBe('Body');
   });
+
+  it('addTagToPrompts preserves lazy-loaded body, skips duplicates, and does not create history snapshots', async () => {
+    const repository = createFakeFileRepository({
+      files: {
+        'a.md': ['---', 'id: "11111111111111111"', 'title: Note A', 'tags: ["写作"]', '---', '', 'Body A'].join('\n'),
+        'b.md': ['---', 'id: "22222222222222222"', 'title: Note B', 'tags: ["设计"]', '---', '', 'Body B'].join('\n'),
+      },
+    });
+    const prompts = await PromptService.loadPrompts(repository, workspace);
+    const noteA = prompts.find((item) => item.filePath === 'a.md')!;
+    const noteB = prompts.find((item) => item.filePath === 'b.md')!;
+
+    // 模拟懒加载未读取正文的状态
+    const unloadedA: Prompt = { ...noteA, content: '', isContentLoaded: false };
+
+    const result = await PromptService.addTagToPrompts(
+      repository,
+      workspace,
+      [unloadedA, noteB],
+      '#设计'
+    );
+
+    expect(result.normalizedTag).toBe('设计');
+    expect(result.updatedPrompts).toHaveLength(1);
+    expect(result.skippedCount).toBe(1);
+    expect(result.failedCount).toBe(0);
+    expect(result.updatedPrompts[0].tags).toEqual(['写作', '设计']);
+    expect(repository.dumpFiles()['a.md']).toContain('Body A');
+    expect(repository.dumpFiles()['a.md']).toContain('设计');
+    expect(Object.keys(repository.dumpFiles()).some((p) => p.includes('.history'))).toBe(false);
+  });
 });
