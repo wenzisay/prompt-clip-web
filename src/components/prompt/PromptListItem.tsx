@@ -10,6 +10,11 @@ import { usePromptStore } from '@/stores/promptStore';
 import { useFileStore } from '@/stores/fileStore';
 import { IconButton } from '@/components/common';
 import { formatDateTime } from '@/utils/date';
+import {
+  PROMPT_DRAG_MIME_TYPE,
+  attachPromptDragPreview,
+  serializeDraggedPromptIds,
+} from '@/utils/promptDrag';
 import { PromptService } from '@/services/promptService';
 import { fileRepository } from '@/services/fileRepository';
 import { copyPromptToClipboard, getPromptCardDate, PromptCardActionsMenu } from './PromptCard';
@@ -31,6 +36,7 @@ export const PromptListItem = memo(function PromptListItem({
   const { locale, t } = useTranslation();
   const workspace = useFileStore((state) => state.workspace);
   const updatePrompt = usePromptStore((state) => state.updatePrompt);
+  const isDragging = useUIStore((state) => state.draggingPromptIds.includes(prompt.id));
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -102,14 +108,38 @@ export const PromptListItem = memo(function PromptListItem({
     setMenuOpen(false);
   };
 
+  const handleDragStart = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!workspace) {
+      e.preventDefault();
+      return;
+    }
+    const ids = [prompt.id];
+    e.dataTransfer.effectAllowed = 'copy';
+    e.dataTransfer.setData(PROMPT_DRAG_MIME_TYPE, serializeDraggedPromptIds(ids));
+    e.dataTransfer.setData('text/plain', prompt.title);
+    attachPromptDragPreview(e.dataTransfer, prompt.title, ids.length);
+    useUIStore.getState().setDraggingPromptIds(ids);
+    if (isMenuOpen) {
+      setMenuOpen(false);
+    }
+  };
+
+  const handleDragEnd = () => {
+    useUIStore.getState().clearDraggingPromptIds();
+  };
+
   return (
     <div
+      draggable={Boolean(workspace)}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
       onClick={() => onSelect(prompt.id)}
       aria-current={isActive ? 'true' : undefined}
       data-testid="prompt-list-item"
       className={`
         prompt-list-item group relative cursor-pointer rounded-lg border-l-[3px] px-3 py-2.5 transition-colors
         ${isActive ? 'border-accent bg-accent-soft' : 'border-transparent hover:bg-surface-dim'}
+        ${isDragging ? 'opacity-60' : ''}
         ${isMenuOpen ? 'z-30' : ''}
       `}
     >

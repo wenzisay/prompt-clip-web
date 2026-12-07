@@ -23,6 +23,7 @@ import {
   validatePromptTitleForFilename,
 } from '@/utils/id';
 import { joinPath } from '@/utils/path';
+import { mergeTagIntoPromptTags, normalizePromptTag } from '@/utils/promptDrag';
 import {
   detectFrontmatterTagStyle,
   getPromptPreview,
@@ -348,6 +349,85 @@ export async function togglePinned(
     id: prompt.id,
     pinned: !prompt.pinned,
   }, { createHistory: false });
+}
+
+/**
+ * 快捷更新单条 Prompt 的标签列表（纯元数据变更，不生成历史版本快照）。
+ */
+export async function updatePromptTags(
+  repository: FileRepository,
+  workspace: WorkspaceRef,
+  prompt: Prompt,
+  tags: readonly string[]
+): Promise<Prompt> {
+  const normalizedTags = Array.from(
+    new Set(tags.map((tag) => normalizePromptTag(tag)).filter(Boolean))
+  );
+
+  return updatePrompt(
+    repository,
+    workspace,
+    prompt,
+    {
+      id: prompt.id,
+      tags: normalizedTags,
+    },
+    { createHistory: false }
+  );
+}
+
+export interface AddTagToPromptsResult {
+  normalizedTag: string;
+  updatedPrompts: Prompt[];
+  skippedCount: number;
+  failedCount: number;
+}
+
+/**
+ * 批量为一组 Prompt 追加指定标签（自动去重跳过已有标签项，单条失败不中断其余项）。
+ */
+export async function addTagToPrompts(
+  repository: FileRepository,
+  workspace: WorkspaceRef,
+  prompts: readonly Prompt[],
+  tag: string
+): Promise<AddTagToPromptsResult> {
+  const normalizedTag = normalizePromptTag(tag);
+  if (!normalizedTag) {
+    return {
+      normalizedTag: '',
+      updatedPrompts: [],
+      skippedCount: prompts.length,
+      failedCount: 0,
+    };
+  }
+
+  const updatedPrompts: Prompt[] = [];
+  let skippedCount = 0;
+  let failedCount = 0;
+
+  for (const prompt of prompts) {
+    const merged = mergeTagIntoPromptTags(prompt.tags, normalizedTag);
+    if (!merged.added) {
+      skippedCount += 1;
+      continue;
+    }
+
+    try {
+      const updated = await updatePromptTags(repository, workspace, prompt, merged.nextTags);
+      updatedPrompts.push(updated);
+    } catch (error) {
+      console.error(`Failed to add tag "${normalizedTag}" to prompt "${prompt.id}":`, error);
+      failedCount += 1;
+    }
+  }
+
+  return {
+    normalizedTag,
+    updatedPrompts,
+    skippedCount,
+    failedCount,
+  };
 }
 
 function getNextPinnedAt(
@@ -978,6 +1058,8 @@ export const PromptService = {
   deletePrompt,
   incrementCopyCount,
   togglePinned,
+  updatePromptTags,
+  addTagToPrompts,
   validatePromptTitle,
   createHistoryVersion,
   getHistoryVersions,

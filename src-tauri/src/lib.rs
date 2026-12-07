@@ -1077,13 +1077,20 @@ pub fn run() {
 
             #[cfg(target_os = "macos")]
             {
-                tray = tray
-                    .icon(macos_tray_icon()?)
-                    .icon_as_template(tray_icon_uses_template(true));
+                let icon = macos_tray_icon()?;
+                tray = if tray_icon_uses_template(true) {
+                    tray.icon_templated(icon)
+                } else {
+                    tray.icon(icon)
+                };
             }
             #[cfg(not(target_os = "macos"))]
             if let Some(icon) = app.default_window_icon().cloned() {
-                tray = tray.icon(icon);
+                tray = if tray_icon_uses_template(false) {
+                    tray.icon_templated(icon)
+                } else {
+                    tray.icon(icon)
+                };
             }
 
             tray.build(app)?;

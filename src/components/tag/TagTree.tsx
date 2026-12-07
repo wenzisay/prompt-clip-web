@@ -10,8 +10,11 @@ import { useFileStore } from '@/stores/fileStore';
 import { PromptService } from '@/services/promptService';
 import { fileRepository } from '@/services/fileRepository';
 import { TagService } from '@/services/tagService';
+import { extractDraggedPromptIds, hasPromptDragPayload } from '@/utils/promptDrag';
 import type { TagTreeNode } from '@/types/tag';
 import { useEffect, useRef, useState } from 'react';
+
+const DRAG_AUTO_EXPAND_DELAY_MS = 450;
 
 interface TreeNodeProps {
   node: TagTreeNode;
@@ -22,6 +25,7 @@ interface TreeNodeProps {
   activeScope: TagTreeNodeScope | null;
   onSetActiveScope: (scope: TagTreeNodeScope) => void;
   onToggleExpand: (tagName: string) => void;
+  onEnsureExpanded: (tagName: string) => void;
 }
 
 function TreeNode({
@@ -33,6 +37,7 @@ function TreeNode({
   activeScope,
   onSetActiveScope,
   onToggleExpand,
+  onEnsureExpanded,
 }: TreeNodeProps) {
   const { t } = useTranslation();
   const {
@@ -44,10 +49,13 @@ function TreeNode({
   } = useTagStore();
   const { prompts, filter, setFilter, updatePrompt } = usePromptStore();
   const { workspace } = useFileStore();
-  const { clearSelection } = useUIStore();
+  const { clearSelection, draggingPromptIds, clearDraggingPromptIds, addToast } = useUIStore();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const dragDepthRef = useRef(0);
+  const expandTimerRef = useRef<number | null>(null);
 
   const hasChildren = node.children.length > 0;
   const isActive = isTagTreeNodeActive(filter.tag, activeScope, node.name, scope);
@@ -167,6 +175,140 @@ function TreeNode({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isMenuOpen]);
 
+  useEffect(() => {
+    return () => {
+      if (expandTimerRef.current !== null) {
+        window.clearTimeout(expandTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (draggingPromptIds.length === 0) {
+      dragDepthRef.current = 0;
+      setIsDragOver(false);
+      if (expandTimerRef.current !== null) {
+        window.clearTimeout(expandTimerRef.current);
+        expandTimerRef.current = null;
+      }
+    }
+  }, [draggingPromptIds.length]);
+
+  const clearAutoExpandTimer = () => {
+    if (expandTimerRef.current !== null) {
+      window.clearTimeout(expandTimerRef.current);
+      expandTimerRef.current = null;
+    }
+  };
+
+  const handleDragEnter = (event: React.DragEvent<HTMLDivElement>) => {
+    if (!workspace || !hasPromptDragPayload(event.dataTransfer, draggingPromptIds)) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current += 1;
+    setIsDragOver(true);
+
+    if (hasChildren && !isExpanded && expandTimerRef.current === null) {
+      expandTimerRef.current = window.setTimeout(() => {
+        expandTimerRef.current = null;
+        onEnsureExpanded(node.name);
+      }, DRAG_AUTO_EXPAND_DELAY_MS);
+    }
+  };
+
+  const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
+    if (!workspace || !hasPromptDragPayload(event.dataTransfer, draggingPromptIds)) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = 'copy';
+    if (!isDragOver) {
+      setIsDragOver(true);
+    }
+  };
+
+  const handleDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
+    if (!isDragOver && dragDepthRef.current === 0) {
+      return;
+    }
+    event.stopPropagation();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setIsDragOver(false);
+      clearAutoExpandTimer();
+    }
+  };
+
+  const handleDrop = async (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current = 0;
+    setIsDragOver(false);
+    clearAutoExpandTimer();
+
+    if (!workspace || isBusy) {
+      clearDraggingPromptIds();
+      return;
+    }
+
+    const promptIds = extractDraggedPromptIds(event.dataTransfer, draggingPromptIds);
+    clearDraggingPromptIds();
+    if (promptIds.length === 0) return;
+
+    const promptMap = new Map(usePromptStore.getState().prompts.map((item) => [item.id, item]));
+    const targetPrompts = promptIds
+      .map((id) => promptMap.get(id))
+      .filter((item): item is NonNullable<typeof item> => Boolean(item));
+
+    if (targetPrompts.length === 0) return;
+
+    setIsBusy(true);
+    try {
+      const result = await PromptService.addTagToPrompts(
+        fileRepository,
+        workspace,
+        targetPrompts,
+        node.name
+      );
+
+      for (const updated of result.updatedPrompts) {
+        updatePrompt(updated);
+      }
+
+      if (result.updatedPrompts.length > 0) {
+        addToast({
+          type: 'success',
+          message: t.app.dragTagAdded(result.normalizedTag, result.updatedPrompts.length),
+          duration: 2200,
+        });
+      } else if (result.failedCount > 0) {
+        addToast({
+          type: 'error',
+          message: t.app.dragTagFailed,
+          duration: 3000,
+        });
+      } else {
+        addToast({
+          type: 'info',
+          message: t.app.dragTagAlreadyExists(result.normalizedTag, targetPrompts.length),
+          duration: 2000,
+        });
+      }
+    } catch (error) {
+      console.error('Failed to tag dropped prompts:', error);
+      addToast({
+        type: 'error',
+        message: t.app.dragTagFailed,
+        duration: 3000,
+      });
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
   // 计算缩进
   const indent = level * 16;
 
@@ -175,10 +317,22 @@ function TreeNode({
       {/* 节点 */}
       <div
         onClick={handleClick}
+        onDragEnter={handleDragEnter}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={(event) => void handleDrop(event)}
+        data-testid={`tag-tree-node-${scope}-${node.name}`}
+        data-drag-over={isDragOver ? 'true' : undefined}
         className={`
           flex items-center gap-1 py-1.5 px-2 rounded-lg cursor-pointer
           transition-colors group
-          ${isActive ? 'bg-accent-soft text-accent' : 'hover:bg-surface-dim'}
+          ${
+            isDragOver
+              ? 'bg-accent-soft text-accent ring-2 ring-accent/60'
+              : isActive
+                ? 'bg-accent-soft text-accent'
+                : 'hover:bg-surface-dim'
+          }
         `}
         style={{ paddingLeft: `${indent + 8}px` }}
       >
@@ -227,14 +381,24 @@ function TreeNode({
           </span>
         )}
 
-        {/* 计数 */}
-        <span
-          className={`text-xs ${
-            isActive ? 'text-accent' : 'text-muted'
-          }`}
-        >
-          {node.count}
-        </span>
+        {/* 计数或拖拽放入提示 */}
+        {isDragOver ? (
+          <span
+            data-testid="tag-drop-badge"
+            className="inline-flex items-center gap-0.5 rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-medium leading-none text-white"
+          >
+            <span className="material-symbols-outlined text-[13px] leading-none">add</span>
+            {draggingPromptIds.length > 1 && <span>{draggingPromptIds.length}</span>}
+          </span>
+        ) : (
+          <span
+            className={`text-xs ${
+              isActive ? 'text-accent' : 'text-muted'
+            }`}
+          >
+            {node.count}
+          </span>
+        )}
 
         <div className="relative" ref={menuRef}>
           <button
@@ -305,6 +469,7 @@ function TreeNode({
               activeScope={activeScope}
               onSetActiveScope={onSetActiveScope}
               onToggleExpand={onToggleExpand}
+              onEnsureExpanded={onEnsureExpanded}
             />
           ))}
         </div>
@@ -331,8 +496,16 @@ export function TagTree() {
     setPinnedExpandedNames((current) => toggleExpandedName(current, tagName));
   };
 
+  const ensurePinnedExpanded = (tagName: string) => {
+    setPinnedExpandedNames((current) => ensureExpandedName(current, tagName));
+  };
+
   const toggleAllExpand = (tagName: string) => {
     setAllExpandedNames((current) => toggleExpandedName(current, tagName));
+  };
+
+  const ensureAllExpanded = (tagName: string) => {
+    setAllExpandedNames((current) => ensureExpandedName(current, tagName));
   };
 
   // 置顶标签
@@ -368,6 +541,7 @@ export function TagTree() {
               activeScope={activeScope}
               onSetActiveScope={setActiveScope}
               onToggleExpand={togglePinnedExpand}
+              onEnsureExpanded={ensurePinnedExpanded}
             />
           ))}
         </div>
@@ -396,6 +570,7 @@ export function TagTree() {
               activeScope={activeScope}
               onSetActiveScope={setActiveScope}
               onToggleExpand={toggleAllExpand}
+              onEnsureExpanded={ensureAllExpanded}
             />
           ))}
         </div>
@@ -422,6 +597,13 @@ function toggleExpandedName(current: Set<string>, tagName: string): Set<string> 
   } else {
     next.add(tagName);
   }
+  return next;
+}
+
+function ensureExpandedName(current: Set<string>, tagName: string): Set<string> {
+  if (current.has(tagName)) return current;
+  const next = new Set(current);
+  next.add(tagName);
   return next;
 }
 

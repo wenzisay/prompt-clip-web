@@ -10,6 +10,12 @@ import { usePromptStore } from '@/stores/promptStore';
 import { useFileStore } from '@/stores/fileStore';
 import { IconButton } from '@/components/common';
 import { formatDateTime } from '@/utils/date';
+import {
+  PROMPT_DRAG_MIME_TYPE,
+  attachPromptDragPreview,
+  resolveDraggedPromptIds,
+  serializeDraggedPromptIds,
+} from '@/utils/promptDrag';
 import { memo, useCallback, useState, useRef, useEffect } from 'react';
 import { PromptService } from '@/services/promptService';
 import { fileRepository, type FileRepository } from '@/services/fileRepository';
@@ -64,7 +70,10 @@ export const PromptCard = memo(function PromptCard({
     openShareModal,
     startEditPrompt,
     selectedPromptIds,
+    draggingPromptIds,
     toggleSelectPrompt,
+    setDraggingPromptIds,
+    clearDraggingPromptIds,
   } = useUIStore();
   const { updatePrompt } = usePromptStore();
   const { workspace } = useFileStore();
@@ -73,6 +82,7 @@ export const PromptCard = memo(function PromptCard({
   const menuRef = useRef<HTMLDivElement>(null);
   const isMenuOpenRef = useRef(false);
   const isSelected = selectedPromptIds.includes(prompt.id);
+  const isDragging = draggingPromptIds.includes(prompt.id);
   const isSelectionMode = selectedPromptIds.length > 0;
 
   const preview = prompt.preview;
@@ -156,6 +166,26 @@ export const PromptCard = memo(function PromptCard({
     setMenuOpen(false);
   };
 
+  const handleDragStart = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!workspace) {
+      e.preventDefault();
+      return;
+    }
+    const ids = resolveDraggedPromptIds(prompt.id, selectedPromptIds);
+    e.dataTransfer.effectAllowed = 'copy';
+    e.dataTransfer.setData(PROMPT_DRAG_MIME_TYPE, serializeDraggedPromptIds(ids));
+    e.dataTransfer.setData('text/plain', prompt.title);
+    attachPromptDragPreview(e.dataTransfer, prompt.title, ids.length);
+    setDraggingPromptIds(ids);
+    if (isMenuOpen) {
+      setMenuOpen(false);
+    }
+  };
+
+  const handleDragEnd = () => {
+    clearDraggingPromptIds();
+  };
+
   // 点击外部关闭菜单
   useEffect(() => {
     if (!isMenuOpen) return;
@@ -180,6 +210,9 @@ export const PromptCard = memo(function PromptCard({
 
   return (
     <div
+      draggable={Boolean(workspace)}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
       onClick={handleClick}
       className={`
         prompt-card bg-surface rounded-card p-4 border
@@ -187,6 +220,7 @@ export const PromptCard = memo(function PromptCard({
         cursor-pointer transition-all duration-200
         group
         ${isSelected ? 'border-accent shadow-card-hover' : 'border-transparent'}
+        ${isDragging ? 'opacity-60' : ''}
         ${isMenuOpen ? 'relative z-30' : ''}
       `}
     >
