@@ -23,6 +23,9 @@ export const DEFAULT_QUICK_SEARCH_ENABLED = true;
 /** 是否启用使用统计上报（仅 Web 端生效；桌面端被 service 门禁拦住）。 */
 export const DEFAULT_ANALYTICS_ENABLED = true;
 
+/** 是否在桌面端启动时自动检查应用更新 */
+export const DEFAULT_AUTO_CHECK_UPDATE = true;
+
 /** 快速搜索浮窗的全局快捷键默认值（Tauri 跨平台写法：mac→Cmd，win/linux→Ctrl） */
 export const DEFAULT_QUICK_SEARCH_SHORTCUT = 'CommandOrControl+Shift+Space';
 
@@ -105,6 +108,8 @@ interface SettingsState {
   quickSearchShortcut: string;
   /** 是否启用使用统计上报（仅 Web 端） */
   analyticsEnabled: boolean;
+  /** 是否在桌面端启动时自动检查更新 */
+  autoCheckUpdate: boolean;
   /** 设置界面语言 */
   setLocale: (locale: Locale) => void;
   /** 设置历史版本配置 */
@@ -119,6 +124,8 @@ interface SettingsState {
   setQuickSearchShortcut: (shortcut: string) => void;
   /** 设置是否启用使用统计上报（即时生效） */
   setAnalyticsEnabled: (enabled: boolean) => void;
+  /** 设置是否在桌面端启动时自动检查更新 */
+  setAutoCheckUpdate: (enabled: boolean) => void;
   /** 重置为默认设置 */
   resetSettings: () => void;
 }
@@ -133,6 +140,7 @@ export const useSettingsStore = create<SettingsState>()(
       quickSearchEnabled: DEFAULT_QUICK_SEARCH_ENABLED,
       quickSearchShortcut: DEFAULT_QUICK_SEARCH_SHORTCUT,
       analyticsEnabled: DEFAULT_ANALYTICS_ENABLED,
+      autoCheckUpdate: DEFAULT_AUTO_CHECK_UPDATE,
 
       setLocale: (locale) => {
         set({ locale });
@@ -164,6 +172,10 @@ export const useSettingsStore = create<SettingsState>()(
         AnalyticsService.setAnalyticsEnabled(analyticsEnabled);
       },
 
+      setAutoCheckUpdate: (autoCheckUpdate) => {
+        set({ autoCheckUpdate });
+      },
+
       resetSettings: () => {
         set({
           historySettings: DEFAULT_HISTORY_SETTINGS,
@@ -172,6 +184,7 @@ export const useSettingsStore = create<SettingsState>()(
           quickSearchEnabled: DEFAULT_QUICK_SEARCH_ENABLED,
           quickSearchShortcut: DEFAULT_QUICK_SEARCH_SHORTCUT,
           analyticsEnabled: DEFAULT_ANALYTICS_ENABLED,
+          autoCheckUpdate: DEFAULT_AUTO_CHECK_UPDATE,
         });
         AnalyticsService.setAnalyticsEnabled(DEFAULT_ANALYTICS_ENABLED);
       },
@@ -185,6 +198,7 @@ export const useSettingsStore = create<SettingsState>()(
         quickSearchEnabled: state.quickSearchEnabled,
         quickSearchShortcut: state.quickSearchShortcut,
         analyticsEnabled: state.analyticsEnabled,
+        autoCheckUpdate: state.autoCheckUpdate,
       }),
     }
   )

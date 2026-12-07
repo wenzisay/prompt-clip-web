@@ -39,7 +39,6 @@ jobs:
             artifact_paths: |
               src-tauri/target/release/bundle/**/*.exe
               src-tauri/target/release/bundle/**/*.msi
-              src-tauri/target/release/bundle/**/*.zip
               src-tauri/target/release/bundle/**/*.sig
 
     runs-on: ${{ matrix.platform }}
@@ -67,6 +66,9 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Sync app version from release tag
+        run: node scripts/sync-release-version.mjs --tag "${{ github.ref_name }}"
+
       - name: Build Tauri app - macOS signed
         if: runner.os == 'macOS'
         run: npm run tauri:build -- ${{ matrix.args }}
@@ -77,10 +79,15 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
       - name: Build Tauri app - Windows
         if: runner.os == 'Windows'
         run: npm run tauri:build -- ${{ matrix.args }}
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
@@ -96,11 +103,26 @@ jobs:
       contents: write
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
       - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
-          path: artifacts
-          merge-multiple: true
+          path: raw-artifacts
+
+      - name: Prepare release assets and updater manifest
+        run: |
+          node scripts/prepare-updater-release.mjs \
+            --input raw-artifacts \
+            --output release-assets \
+            --tag "${{ github.ref_name }}" \
+            --repo "${{ github.repository }}"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -112,4 +134,4 @@ jobs:
           prerelease: false
           fail_on_unmatched_files: true
           files: |
-            artifacts/**/*
+            release-assets/*

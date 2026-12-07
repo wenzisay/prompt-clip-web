@@ -22,6 +22,8 @@ const DEFAULT_QUICK_SEARCH_SHORTCUT: &str = "CommandOrControl+Shift+Space";
 const SHOW_MENU_ID: &str = "show";
 #[cfg(target_os = "macos")]
 const MACOS_ANSI_V_KEYCODE: u16 = 9;
+#[cfg(target_os = "macos")]
+const MACOS_TRAY_ICON_BYTES: &[u8] = include_bytes!("../icons/tray-icon-macos.png");
 
 // 粘贴编排时序（毫秒）：隐藏浮窗后等待目标应用恢复焦点 + 光标就位
 #[cfg(target_os = "macos")]
@@ -337,6 +339,15 @@ fn window_lifecycle_action(
     }
 }
 
+fn tray_icon_uses_template(is_macos: bool) -> bool {
+    is_macos
+}
+
+#[cfg(target_os = "macos")]
+fn macos_tray_icon() -> Result<tauri::image::Image<'static>, tauri::Error> {
+    tauri::image::Image::from_bytes(MACOS_TRAY_ICON_BYTES)
+}
+
 fn app_lifecycle_action(event: AppLifecycleEvent) -> AppLifecycleAction {
     match event {
         AppLifecycleEvent::Reopen => AppLifecycleAction::ShowMainWindow,
@@ -471,11 +482,23 @@ mod tests {
         app_lifecycle_action, centered_window_position, is_safe_bundle_identifier,
         paste_permission_action, quick_search_app_visibility_action,
         quick_search_paste_visibility_action, quick_search_toggle_action,
-        should_hide_main_for_quick_search, window_lifecycle_action, AppLifecycleAction,
-        AppLifecycleEvent, PastePermissionAction, QuickSearchAppVisibilityAction,
-        QuickSearchPasteVisibilityAction, QuickSearchToggleAction, WindowLifecycleAction,
-        WindowLifecycleEvent,
+        should_hide_main_for_quick_search, tray_icon_uses_template, validate_external_url,
+        window_lifecycle_action,
+        AppLifecycleAction, AppLifecycleEvent, PastePermissionAction,
+        QuickSearchAppVisibilityAction, QuickSearchPasteVisibilityAction, QuickSearchToggleAction,
+        WindowLifecycleAction, WindowLifecycleEvent,
     };
+
+    #[test]
+    fn should_validate_external_urls() {
+        assert_eq!(
+            validate_external_url("https://github.com/wenzisay/prompt-clip-web/releases/latest"),
+            Ok("https://github.com/wenzisay/prompt-clip-web/releases/latest")
+        );
+        assert!(validate_external_url("file:///etc/passwd").is_err());
+        assert!(validate_external_url("javascript:alert(1)").is_err());
+        assert!(validate_external_url("https://example.com/a b").is_err());
+    }
 
     #[test]
     fn should_hide_to_tray_when_window_close_is_requested() {
@@ -626,6 +649,47 @@ mod tests {
         let capability = include_str!("../capabilities/default.json");
 
         assert!(capability.contains("\"dialog:allow-save\""));
+    }
+
+    #[test]
+    fn should_enable_template_tray_icon_only_on_macos() {
+        assert!(tray_icon_uses_template(true));
+        assert!(!tray_icon_uses_template(false));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn should_decode_transparent_monochrome_macos_tray_icon() {
+        let icon = super::macos_tray_icon().expect("macOS tray icon PNG should decode");
+        let width = icon.width();
+        let height = icon.height();
+        let rgba = icon.rgba();
+
+        assert_eq!(width, 72);
+        assert_eq!(height, 72);
+        assert_eq!(rgba.len(), (width * height * 4) as usize);
+
+        // 四个角必须完全透明，避免顶部菜单栏出现实心方块背景
+        let corner_coords = [
+            (0, 0),
+            (width - 1, 0),
+            (0, height - 1),
+            (width - 1, height - 1),
+        ];
+        for (x, y) in corner_coords {
+            let alpha = rgba[((y * width + x) * 4 + 3) as usize];
+            assert_eq!(alpha, 0, "corner ({x}, {y}) should be transparent");
+        }
+
+        // 模板图标仅靠 alpha 通道着色，RGB 保持纯黑且应包含可见图形像素
+        let mut opaque_pixels = 0usize;
+        for pixel in rgba.chunks_exact(4) {
+            assert_eq!((pixel[0], pixel[1], pixel[2]), (0, 0, 0));
+            if pixel[3] > 200 {
+                opaque_pixels += 1;
+            }
+        }
+        assert!(opaque_pixels > 500, "tray icon should contain visible glyph pixels");
     }
 }
 
@@ -928,6 +992,37 @@ fn check_paste_permission() -> bool {
     is_paste_permission_granted()
 }
 
+/// 校验允许由系统浏览器打开的外部链接，仅允许 http/https，避免误传本地路径或非法协议。
+fn validate_external_url(url: &str) -> Result<&str, String> {
+    let trimmed = url.trim();
+    if !(trimmed.starts_with("https://") || trimmed.starts_with("http://")) {
+        return Err("仅支持打开 http/https 链接".to_string());
+    }
+    if trimmed.chars().any(|ch| ch.is_whitespace() || ch.is_control()) {
+        return Err("链接包含非法字符".to_string());
+    }
+    Ok(trimmed)
+}
+
+/// 调用系统默认浏览器打开外部链接。
+#[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    let validated = validate_external_url(&url)?;
+
+    #[cfg(target_os = "macos")]
+    let result = std::process::Command::new("open").arg(validated).spawn();
+
+    #[cfg(target_os = "windows")]
+    let result = std::process::Command::new("rundll32")
+        .args(["url.dll,FileProtocolHandler", validated])
+        .spawn();
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let result = std::process::Command::new("xdg-open").arg(validated).spawn();
+
+    result.map(|_| ()).map_err(|error| error.to_string())
+}
+
 /// 打开系统无障碍设置面板（macOS），引导用户授权。
 #[tauri::command]
 fn open_accessibility_settings() {
@@ -951,6 +1046,7 @@ pub fn run() {
             show_main_window(app);
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_fs::init())
         // fs must be registered before persisted-scope so selected paths can be restored.
         .plugin(tauri_plugin_persisted_scope::init())
@@ -966,6 +1062,10 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
+            #[cfg(desktop)]
+            app.handle()
+                .plugin(tauri_plugin_updater::Builder::new().build())?;
+
             let menu = MenuBuilder::new(app)
                 .text(SHOW_MENU_ID, "显示")
                 .text(QUIT_MENU_ID, "退出")
@@ -975,6 +1075,13 @@ pub fn run() {
                 .menu(&menu)
                 .show_menu_on_left_click(false);
 
+            #[cfg(target_os = "macos")]
+            {
+                tray = tray
+                    .icon(macos_tray_icon()?)
+                    .icon_as_template(tray_icon_uses_template(true));
+            }
+            #[cfg(not(target_os = "macos"))]
             if let Some(icon) = app.default_window_icon().cloned() {
                 tray = tray.icon(icon);
             }
@@ -1083,6 +1190,7 @@ pub fn run() {
             quick_search_paste,
             check_paste_permission,
             open_accessibility_settings,
+            open_external_url,
             webdav::webdav_delete,
             webdav::webdav_delete_password,
             webdav::webdav_list,

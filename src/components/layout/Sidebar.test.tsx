@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentTool } from '@/types/skill';
 import { useSkillStore } from '@/stores/skillStore';
 import { useUIStore } from '@/stores/uiStore';
+import { useUpdaterStore } from '@/stores/updaterStore';
 import { Sidebar } from './Sidebar';
 
 const runtime = vi.hoisted(() => ({ isDesktop: true }));
@@ -19,6 +20,7 @@ describe('Sidebar section navigation', () => {
   beforeEach(() => {
     runtime.isDesktop = true;
     useUIStore.setState({ appSection: 'prompts', modalType: null });
+    useUpdaterStore.getState().reset();
   });
 
   afterEach(cleanup);
@@ -78,6 +80,20 @@ describe('Sidebar section navigation', () => {
     // 走外部处理器（用于未保存修改确认），而非直接改 store
     expect(onSelectSection).toHaveBeenCalledWith('skills');
     expect(useUIStore.getState().appSection).toBe('prompts');
+  });
+
+  it('shows a subtle update dot on the settings icon in desktop mode when an update is available', () => {
+    useUpdaterStore.setState({
+      status: 'available',
+      availableUpdate: { version: '1.2.0', currentVersion: '1.1.12' },
+    });
+
+    const { rerender } = render(<Sidebar />);
+    expect(screen.getByTestId('settings-update-dot')).toBeTruthy();
+
+    runtime.isDesktop = false;
+    rerender(<Sidebar />);
+    expect(screen.queryByTestId('settings-update-dot')).toBeNull();
   });
 });
 

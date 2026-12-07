@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "PromptClip",
-  "version": "0.1.0",
+  "version": "1.1.12",
   "identifier": "com.promptclip.app",
   "build": {
     "frontendDist": "../dist",
@@ -46,6 +46,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -55,6 +56,14 @@
     ],
     "android": {
       "debugApplicationIdSuffix": ".debug"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEI4RDA3N0YxMDQ3M0VGRDIKUldUUzczTUU4WGZRdUNMaXhjeW5nSW1ZYUIyNk5rVDZjWkRxdGNIZnVpS0Rsd3ptZ0NlQ2pFWG0K",
+      "endpoints": [
+        "https://github.com/wenzisay/prompt-clip-web/releases/latest/download/latest.json"
+      ]
     }
   }
 }

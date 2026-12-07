@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { CommandPalette } from '@/components/command';
 import { RecycleModal } from '@/components/recycle';
-import { MetadataRepairPrompt, SettingsModal } from '@/components/settings';
+import { MetadataRepairPrompt } from '@/components/settings';
 import { Sidebar, TopBar } from '@/components/layout';
 import { DEFAULT_HISTORY_SETTINGS, useSettingsStore } from '@/stores/settingsStore';
 import { useFileStore } from '@/stores/fileStore';
@@ -133,7 +133,6 @@ export function PromptManagerPage() {
           <ExportModal />
         </Suspense>
       )}
-      <SettingsModal />
       <MetadataRepairPrompt
         onRepair={repairDetectedMetadata}
         onViewDetails={() => {

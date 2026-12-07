@@ -20,6 +20,8 @@
     "fs:allow-watch",
     "fs:allow-unwatch",
     "fs:allow-write-text-file",
-    "store:default"
+    "process:allow-restart",
+    "store:default",
+    "updater:default"
   ]
 }

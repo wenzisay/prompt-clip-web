@@ -4,8 +4,10 @@ import { WelcomeScreen } from '@/components/WelcomeScreen';
 import { AboutPage } from '@/components/about';
 import { PrivacyPage } from '@/components/privacy';
 import { PromptManagerPage } from '@/components/prompt';
+import { SettingsModal } from '@/components/settings';
 import { SkillManagerPage } from '@/components/skill';
 import { SupportPage } from '@/components/support';
+import { useAutoUpdateCheck } from '@/hooks/useAutoUpdateCheck';
 import { useQuickSearchBridge } from '@/hooks/useQuickSearchBridge';
 import { useQuickSearchShortcutRegister } from '@/hooks/useQuickSearchShortcutRegister';
 import { isQuickSearchWindowLocation, QuickSearchApp } from '@/quickSearch';
@@ -78,6 +80,7 @@ function AppContent() {
 
   useQuickSearchBridge();
   useQuickSearchShortcutRegister();
+  useAutoUpdateCheck();
 
   const view = resolveAppView(
     appSection,
@@ -94,6 +97,7 @@ function AppContent() {
       ) : (
         <WelcomeScreen />
       )}
+      <SettingsModal />
       <ToastHost />
     </>
   );

@@ -3,7 +3,7 @@
  */
 
 import { create } from 'zustand';
-import type { DetailMode, ModalType, Toast } from '@/types/ui';
+import type { DetailMode, ModalType, SettingsTab, Toast } from '@/types/ui';
 
 export type AppSection = 'prompts' | 'skills';
 
@@ -29,6 +29,8 @@ interface UIState {
 
   /** 当前打开的模态框类型 */
   modalType: ModalType;
+  /** 打开设置弹窗时默认激活的标签页 */
+  settingsInitialTab: SettingsTab;
   /** 待删除的 Prompt ID */
   deletingPromptId: string | null;
   /** 命令面板是否打开 */
@@ -80,6 +82,8 @@ interface UIState {
 
   /** 打开模态框 */
   openModal: (type: ModalType, promptId?: string) => void;
+  /** 打开设置弹窗并指定默认标签页 */
+  openSettingsModal: (tab?: SettingsTab) => void;
   /** 关闭模态框 */
   closeModal: () => void;
 
@@ -107,6 +111,7 @@ export const useUIStore = create<UIState>((set, get) => ({
   createOrigin: null,
   selectedPromptIds: [],
   modalType: null,
+  settingsInitialTab: 'general',
   deletingPromptId: null,
   isCommandPaletteOpen: false,
   isLoading: false,
@@ -267,12 +272,21 @@ export const useUIStore = create<UIState>((set, get) => ({
   openModal: (type, promptId) => {
     set({
       modalType: type,
+      settingsInitialTab: type === 'settings' ? 'general' : get().settingsInitialTab,
       deletingPromptId: type === 'delete' && promptId ? promptId : null,
     });
   },
 
+  openSettingsModal: (tab = 'general') => {
+    set({
+      modalType: 'settings',
+      settingsInitialTab: tab,
+      deletingPromptId: null,
+    });
+  },
+
   closeModal: () => {
-    set({ modalType: null, deletingPromptId: null });
+    set({ modalType: null, settingsInitialTab: 'general', deletingPromptId: null });
   },
 
   openCommandPalette: () => {

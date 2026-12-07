@@ -18,3 +18,4 @@ export * from './annotationService';
 export * from './analyticsService';
 export * from './skillService';
 export * from './categoryService';
+export * from './updaterService';

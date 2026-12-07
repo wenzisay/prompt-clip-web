@@ -321,6 +321,31 @@ export const messages = {
       ],
       aboutCommitment:
         '以上是一种自我保障的承诺，工具可能会消失，数据永远属于你。',
+      update: {
+        title: '软件更新',
+        description: '直接通过 GitHub Releases 检查并安装桌面端新版本。',
+        currentVersion: (version: string) => `当前版本 v${version}`,
+        autoCheckLabel: '启动时自动检查更新',
+        autoCheckDescription: '打开应用后静默检查一次，发现新版本时仅轻量提示。',
+        checkButton: '检查更新',
+        checking: '正在检查…',
+        upToDate: '当前已是最新版本',
+        availableTitle: (version: string) => `发现新版本 v${version}`,
+        availableDescription: '点击下方按钮下载并校验安装包，完成后一键重启升级。',
+        releaseNotes: '更新说明',
+        installButton: '立即更新',
+        downloading: (percent: number | null) =>
+          percent !== null ? `正在下载更新 ${percent}%…` : '正在下载更新…',
+        readyTitle: '更新已安装完成',
+        readyDescription: '重启 PromptClip 即可使用新版本。',
+        relaunchButton: '立即重启',
+        errorTitle: '检查或下载更新失败',
+        retryButton: '重试',
+        manualDownloadLink: '前往 GitHub Releases 手动下载',
+        badgeLabel: '有新版本可用',
+        toastAvailable: (version: string) => `发现新版本 v${version}`,
+        toastAction: '查看更新',
+      },
       quickSearch: {
         title: '快速搜索',
         description:
@@ -1038,6 +1063,31 @@ export const messages = {
       ],
       aboutCommitment:
         '以上是一種自我保障的承諾，工具可能會消失，資料永遠屬於你。',
+      update: {
+        title: '軟體更新',
+        description: '直接透過 GitHub Releases 檢查並安裝桌面端新版本。',
+        currentVersion: (version: string) => `目前版本 v${version}`,
+        autoCheckLabel: '啟動時自動檢查更新',
+        autoCheckDescription: '開啟應用程式後靜默檢查一次，發現新版本時僅輕量提示。',
+        checkButton: '檢查更新',
+        checking: '正在檢查…',
+        upToDate: '目前已是最新版本',
+        availableTitle: (version: string) => `發現新版本 v${version}`,
+        availableDescription: '點擊下方按鈕下載並校驗安裝檔，完成後一鍵重啟升級。',
+        releaseNotes: '更新說明',
+        installButton: '立即更新',
+        downloading: (percent: number | null) =>
+          percent !== null ? `正在下載更新 ${percent}%…` : '正在下載更新…',
+        readyTitle: '更新已安裝完成',
+        readyDescription: '重新啟動 PromptClip 即可使用新版本。',
+        relaunchButton: '立即重啟',
+        errorTitle: '檢查或下載更新失敗',
+        retryButton: '重試',
+        manualDownloadLink: '前往 GitHub Releases 手動下載',
+        badgeLabel: '有新版本可用',
+        toastAvailable: (version: string) => `發現新版本 v${version}`,
+        toastAction: '查看更新',
+      },
       quickSearch: {
         title: '快速搜尋',
         description:
@@ -1766,6 +1816,33 @@ export const messages = {
       ],
       aboutCommitment:
         'This is a commitment to self-preservation: tools may disappear, but your data remains yours.',
+      update: {
+        title: 'Software Update',
+        description: 'Check for and install desktop updates directly from GitHub Releases.',
+        currentVersion: (version: string) => `Current version v${version}`,
+        autoCheckLabel: 'Check for updates on startup',
+        autoCheckDescription:
+          'Silently checks once after launch and shows a subtle notice when a new version is available.',
+        checkButton: 'Check for updates',
+        checking: 'Checking…',
+        upToDate: 'You are up to date',
+        availableTitle: (version: string) => `Version v${version} is available`,
+        availableDescription:
+          'Download and verify the update package, then restart to finish upgrading.',
+        releaseNotes: 'Release notes',
+        installButton: 'Update now',
+        downloading: (percent: number | null) =>
+          percent !== null ? `Downloading update ${percent}%…` : 'Downloading update…',
+        readyTitle: 'Update installed',
+        readyDescription: 'Restart PromptClip to finish upgrading.',
+        relaunchButton: 'Restart now',
+        errorTitle: 'Failed to check or download update',
+        retryButton: 'Retry',
+        manualDownloadLink: 'Download manually from GitHub Releases',
+        badgeLabel: 'Update available',
+        toastAvailable: (version: string) => `New version v${version} is available`,
+        toastAction: 'View update',
+      },
       quickSearch: {
         title: 'Quick Search',
         description:
@@ -2505,6 +2582,33 @@ export const messages = {
       ],
       aboutCommitment:
         'これは自己防衛のための約束です。ツールは消えるかもしれませんが、データはあなたのものとして残ります。',
+      update: {
+        title: 'ソフトウェアアップデート',
+        description: 'GitHub Releases からデスクトップ版の新バージョンを確認してインストールします。',
+        currentVersion: (version: string) => `現在のバージョン v${version}`,
+        autoCheckLabel: '起動時にアップデートを自動確認',
+        autoCheckDescription:
+          '起動後に静かに一度確認し、新バージョンがある場合のみ控えめに通知します。',
+        checkButton: 'アップデートを確認',
+        checking: '確認中…',
+        upToDate: '最新バージョンです',
+        availableTitle: (version: string) => `新バージョン v${version} が利用可能です`,
+        availableDescription:
+          '下のボタンから更新パッケージをダウンロード・検証し、再起動して適用します。',
+        releaseNotes: 'リリースノート',
+        installButton: '今すぐ更新',
+        downloading: (percent: number | null) =>
+          percent !== null ? `アップデートをダウンロード中 ${percent}%…` : 'アップデートをダウンロード中…',
+        readyTitle: 'アップデートの準備が完了しました',
+        readyDescription: 'PromptClip を再起動すると新バージョンが適用されます。',
+        relaunchButton: '今すぐ再起動',
+        errorTitle: 'アップデートの確認またはダウンロードに失敗しました',
+        retryButton: '再試行',
+        manualDownloadLink: 'GitHub Releases から手動ダウンロード',
+        badgeLabel: '新バージョンあり',
+        toastAvailable: (version: string) => `新バージョン v${version} が利用可能です`,
+        toastAction: '詳細を見る',
+      },
       quickSearch: {
         title: 'クイック検索',
         description:
