@@ -69,9 +69,13 @@ export function Sidebar({ onSkillSettings, onSelectSection }: SidebarProps) {
   const selectSection = onSelectSection ?? setAppSection;
 
   const handleSwitchDirectory = () => {
-    clearPrompts();
-    clearTags();
-    void clearWorkspace();
+    // 编辑中有未保存修改时先确认；切换后回到网格
+    useUIStore.getState().requestLeaveEdit(() => {
+      useUIStore.getState().selectAfterRemoval(null);
+      clearPrompts();
+      clearTags();
+      void clearWorkspace();
+    });
   };
 
   return (

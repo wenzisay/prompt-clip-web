@@ -6,8 +6,6 @@
  * 模态框类型
  */
 export type ModalType =
-  | 'create'
-  | 'edit'
   | 'delete'
   | 'export'
   | 'settings'
@@ -19,6 +17,11 @@ export type ModalType =
  * 设置弹窗标签页
  */
 export type SettingsTab = 'general' | 'backup' | 'about';
+
+/**
+ * 两栏详情区模式：只读 / 编辑 / 新建
+ */
+export type DetailMode = 'view' | 'edit' | 'create';
 
 /**
  * 面板状态

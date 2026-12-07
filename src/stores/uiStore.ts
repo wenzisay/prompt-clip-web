@@ -3,17 +3,27 @@
  */
 
 import { create } from 'zustand';
-import type { ModalType, SettingsTab, Toast } from '@/types/ui';
+import type { DetailMode, ModalType, SettingsTab, Toast } from '@/types/ui';
 
 export type AppSection = 'prompts' | 'skills';
+
+/** 进入新建前的布局状态，取消新建时恢复 */
+export interface CreateOrigin {
+  isDetailOpen: boolean;
+  selectedPromptId: string | null;
+}
 
 interface UIState {
   /** 当前资产管理分区 */
   appSection: AppSection;
-  /** 详情面板是否打开 */
+  /** 两栏详情是否打开（false = 网格） */
   isDetailOpen: boolean;
   /** 当前选中的 Prompt ID */
   selectedPromptId: string | null;
+  /** 详情区模式 */
+  detailMode: DetailMode;
+  /** 新建前的状态 */
+  createOrigin: CreateOrigin | null;
   /** 批量选中的 Prompt IDs */
   selectedPromptIds: string[];
 
@@ -31,10 +41,38 @@ interface UIState {
   /** Toast 消息列表 */
   toasts: Toast[];
 
-  /** 切换详情面板 */
-  toggleDetail: (isOpen?: boolean) => void;
-  /** 选中的 Prompt */
+  /** 选中的 Prompt（兼容入口：id → 打开详情；null → 按删除规则处理） */
   setSelectedPrompt: (promptId: string | null) => void;
+  /** 进入两栏只读详情 */
+  openPromptDetail: (promptId: string) => void;
+  /** 回到网格（保留 selectedPromptId，用于网格滚回） */
+  closeDetail: () => void;
+  /** 进入两栏编辑态 */
+  startEditPrompt: (promptId: string) => void;
+  /** 进入两栏新建态 */
+  startCreatePrompt: () => void;
+  /** 结束编辑/新建；传入保存后的 id 则选中它 */
+  finishEdit: (savedPromptId?: string) => void;
+  /** 当前条被移除后：有邻居选邻居，否则回网格 */
+  selectAfterRemoval: (neighborId: string | null) => void;
+  /** 打开分享弹窗（不改变网格/两栏布局） */
+  openShareModal: (promptId: string) => void;
+
+  /** 编辑表单是否有未保存修改 */
+  isEditorDirty: boolean;
+  setEditorDirty: (dirty: boolean) => void;
+  /** 编辑表单注册的保存函数，返回是否保存成功 */
+  editorSaveHandler: (() => Promise<boolean>) | null;
+  setEditorSaveHandler: (handler: (() => Promise<boolean>) | null) => void;
+  /** 等待用户确认（保存/不保存/取消）后执行的离开动作 */
+  pendingLeaveAction: (() => void) | null;
+  /**
+   * 离开编辑/新建态前的统一入口：
+   * 只读态直接执行；无改动先退出编辑再执行；有改动则挂起，等确认框处理。
+   */
+  requestLeaveEdit: (action: () => void) => void;
+  /** 处理未保存确认框的选择 */
+  resolvePendingLeave: (choice: 'save' | 'discard' | 'cancel') => Promise<void>;
   /** 批量选择 */
   toggleSelectPrompt: (promptId: string) => void;
   /** 清除选择 */
@@ -69,6 +107,8 @@ export const useUIStore = create<UIState>((set, get) => ({
   appSection: 'prompts',
   isDetailOpen: false,
   selectedPromptId: null,
+  detailMode: 'view',
+  createOrigin: null,
   selectedPromptIds: [],
   modalType: null,
   settingsInitialTab: 'general',
@@ -77,18 +117,129 @@ export const useUIStore = create<UIState>((set, get) => ({
   isLoading: false,
   toasts: [],
 
-  toggleDetail: (isOpen) => {
-    set((state) => ({
-      isDetailOpen: isOpen !== undefined ? isOpen : !state.isDetailOpen,
-      selectedPromptId: isOpen === false ? null : state.selectedPromptId,
-    }));
+  setSelectedPrompt: (promptId) => {
+    if (promptId === null) {
+      get().selectAfterRemoval(null);
+      return;
+    }
+    get().openPromptDetail(promptId);
   },
 
-  setSelectedPrompt: (promptId) => {
+  openPromptDetail: (promptId) => {
     set({
+      isDetailOpen: true,
       selectedPromptId: promptId,
-      isDetailOpen: promptId !== null,
+      detailMode: 'view',
+      createOrigin: null,
     });
+  },
+
+  closeDetail: () => {
+    set({ isDetailOpen: false, detailMode: 'view', createOrigin: null });
+  },
+
+  startEditPrompt: (promptId) => {
+    set({
+      isDetailOpen: true,
+      selectedPromptId: promptId,
+      detailMode: 'edit',
+      createOrigin: null,
+    });
+  },
+
+  startCreatePrompt: () => {
+    const { isDetailOpen, selectedPromptId, detailMode, createOrigin } = get();
+    set({
+      // 已在新建中则保留最初的来源
+      createOrigin:
+        detailMode === 'create' && createOrigin
+          ? createOrigin
+          : { isDetailOpen, selectedPromptId },
+      isDetailOpen: true,
+      detailMode: 'create',
+    });
+  },
+
+  finishEdit: (savedPromptId) => {
+    const { detailMode, createOrigin, selectedPromptId } = get();
+    if (savedPromptId) {
+      get().openPromptDetail(savedPromptId);
+      return;
+    }
+    if (detailMode === 'create') {
+      const origin = createOrigin ?? { isDetailOpen: false, selectedPromptId };
+      set({
+        isDetailOpen: origin.isDetailOpen,
+        selectedPromptId: origin.selectedPromptId,
+        detailMode: 'view',
+        createOrigin: null,
+      });
+      return;
+    }
+    set({ detailMode: 'view', createOrigin: null });
+  },
+
+  selectAfterRemoval: (neighborId) => {
+    if (neighborId) {
+      get().openPromptDetail(neighborId);
+      return;
+    }
+    set({
+      isDetailOpen: false,
+      selectedPromptId: null,
+      detailMode: 'view',
+      createOrigin: null,
+    });
+  },
+
+  openShareModal: (promptId) => {
+    set({ selectedPromptId: promptId, modalType: 'share', deletingPromptId: null });
+  },
+
+  isEditorDirty: false,
+  setEditorDirty: (isEditorDirty) => {
+    set({ isEditorDirty });
+  },
+
+  editorSaveHandler: null,
+  setEditorSaveHandler: (editorSaveHandler) => {
+    set({ editorSaveHandler });
+  },
+
+  pendingLeaveAction: null,
+  requestLeaveEdit: (action) => {
+    const { detailMode, isEditorDirty } = get();
+    if (detailMode === 'view') {
+      action();
+      return;
+    }
+    if (!isEditorDirty) {
+      get().finishEdit();
+      action();
+      return;
+    }
+    set({ pendingLeaveAction: action });
+  },
+
+  resolvePendingLeave: async (choice) => {
+    const action = get().pendingLeaveAction;
+    if (!action || choice === 'cancel') {
+      set({ pendingLeaveAction: null });
+      return;
+    }
+    if (choice === 'discard') {
+      set({ pendingLeaveAction: null, isEditorDirty: false });
+      get().finishEdit();
+      action();
+      return;
+    }
+    // save：保存成功时表单自己会 finishEdit(savedId)
+    const handler = get().editorSaveHandler;
+    const saved = handler ? await handler() : false;
+    set({ pendingLeaveAction: null });
+    if (saved) {
+      action();
+    }
   },
 
   toggleSelectPrompt: (promptId) => {
@@ -123,7 +274,6 @@ export const useUIStore = create<UIState>((set, get) => ({
       modalType: type,
       settingsInitialTab: type === 'settings' ? 'general' : get().settingsInitialTab,
       deletingPromptId: type === 'delete' && promptId ? promptId : null,
-      isDetailOpen: type === 'create' || type === 'edit' ? false : get().isDetailOpen,
     });
   },
 

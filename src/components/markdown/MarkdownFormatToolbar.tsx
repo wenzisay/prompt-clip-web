@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Locale } from '@/i18n';
 import { messages } from '@/i18n';
 import type { MarkdownInsertCommandId } from './markdownInsert';
@@ -6,6 +7,8 @@ export interface MarkdownFormatToolbarProps {
   locale?: Locale;
   disabled?: boolean;
   onCommand: (command: MarkdownInsertCommandId) => void;
+  /** 工具栏最右侧的附加控件（如显示模式切换、全屏按钮） */
+  endSlot?: ReactNode;
   className?: string;
 }
 
@@ -32,6 +35,7 @@ export function MarkdownFormatToolbar({
   locale = 'zh-CN',
   disabled = false,
   onCommand,
+  endSlot,
   className = '',
 }: MarkdownFormatToolbarProps) {
   const t = messages[locale].markdownEditor.toolbar;
@@ -61,6 +65,9 @@ export function MarkdownFormatToolbar({
           </button>
         );
       })}
+      {endSlot && (
+        <div className="ml-auto flex items-center gap-1 pl-2">{endSlot}</div>
+      )}
     </div>
   );
 }

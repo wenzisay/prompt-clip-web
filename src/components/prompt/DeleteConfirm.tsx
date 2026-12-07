@@ -9,6 +9,7 @@ import { useFileStore } from '@/stores/fileStore';
 import { Modal } from '@/components/common';
 import { PromptService } from '@/services/promptService';
 import { fileRepository } from '@/services/fileRepository';
+import { pickNeighborAfterRemoval } from '@/utils/promptNavigation';
 
 interface DeleteConfirmProps {
   /** 要删除的 Prompt ID */
@@ -30,9 +31,22 @@ export function DeleteConfirm({ promptId, promptTitle }: DeleteConfirmProps) {
       const prompt = prompts.find((p) => p.id === promptId);
       if (!prompt || !workspace) return;
 
+      // 删除前算好邻居：两栏中删掉正在看的那条时，自动选中下一条/上一条
+      const ui = useUIStore.getState();
+      const isViewingDeleted = ui.isDetailOpen && ui.selectedPromptId === promptId;
+      const neighborId = isViewingDeleted
+        ? pickNeighborAfterRemoval(
+            usePromptStore.getState().filteredPrompts.map((p) => p.id),
+            promptId
+          )
+        : null;
+
       await PromptService.deletePrompt(fileRepository, workspace, prompt);
       deletePrompt(promptId);
       closeModal();
+      if (isViewingDeleted) {
+        useUIStore.getState().selectAfterRemoval(neighborId);
+      }
     } catch (error) {
       console.error('删除失败:', error);
     }

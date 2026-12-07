@@ -5,7 +5,7 @@
  * SearchService / PromptService / store 处理后回传结果：
  * - qs:search       → SearchService.search → 回传精简结果
  * - qs:get-content  → PromptService.ensureContent → 回传正文（粘贴前补全）
- * - qs:open-detail  → setSelectedPrompt + 显示并聚焦主窗口
+ * - qs:open-detail  → 进入两栏详情（编辑中有改动先确认）+ 显示并聚焦主窗口
  * - qs:copied       → incrementCopyCount + updatePrompt
  *
  * 仅在主窗口（main webview）挂载；浮窗不调用此 hook。
@@ -88,7 +88,9 @@ export function useQuickSearchBridge(): void {
       );
 
       const unOpenDetail = await listen<string>(QS_OPEN_DETAIL, async (event) => {
-        useUIStore.getState().setSelectedPrompt(event.payload);
+        // 编辑中有未保存修改时先弹确认框，确认后再切换
+        const ui = useUIStore.getState();
+        ui.requestLeaveEdit(() => ui.openPromptDetail(event.payload));
         // 通过后端命令激活整个应用并把主窗口拉到前台：浮窗常由用户从其他应用呼出，
         // 此时 PromptClip 不在前台，单纯 window.show/set_focus 无法把它唤醒到最前。
         await invoke('focus_main_window');

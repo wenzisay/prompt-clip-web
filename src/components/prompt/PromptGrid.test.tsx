@@ -1,14 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Prompt } from '@/types/prompt';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { PromptGrid } from './PromptGrid';
 import { usePromptStore } from '@/stores/promptStore';
 import { useFileStore } from '@/stores/fileStore';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { useUIStore } from '@/stores/uiStore';
+
+const scrollToOffsetMock = vi.fn();
 
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: () => ({
     measure: () => undefined,
+    measurementsCache: [],
+    scrollToOffset: scrollToOffsetMock,
     measureElement: () => undefined,
     getTotalSize: () => 440,
     getVirtualItems: () => [
@@ -132,5 +137,26 @@ describe('PromptGrid virtualization', () => {
 
     expect((openRow as HTMLElement | null)?.style.zIndex).toBe('20');
     expect(otherRows.some((row) => row.style.zIndex === '20')).toBe(false);
+  });
+
+  it('scrolls back to the previously viewed card when returning to the grid', async () => {
+    scrollToOffsetMock.mockClear();
+    useUIStore.setState({ isDetailOpen: false, selectedPromptId: 'p5' });
+    render(<PromptGrid />);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    act(() => {
+      FakeResizeObserver.instances[0]?.trigger(800);
+    });
+
+    // 800px 宽 → 2 列，p5 在第 2 行（index 2）：2 * 220 + 2 * 16
+    expect(scrollToOffsetMock).toHaveBeenLastCalledWith(472, { align: 'start' });
+  });
+
+  it('does not scroll when nothing was selected', () => {
+    scrollToOffsetMock.mockClear();
+    useUIStore.setState({ isDetailOpen: false, selectedPromptId: null });
+    render(<PromptGrid />);
+
+    expect(scrollToOffsetMock).not.toHaveBeenCalled();
   });
 });

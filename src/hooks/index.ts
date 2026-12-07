@@ -7,3 +7,4 @@ export * from './usePromptLoader';
 export * from './useKeyboardShortcuts';
 export * from './useWorkspaceFileWatcher';
 export * from './useAutoUpdateCheck';
+export * from './useElementWidth';

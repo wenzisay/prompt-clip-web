@@ -31,7 +31,8 @@ export function createBaseCommands(
       icon: 'add',
       action: () => {
         closeCommandPalette();
-        openModal('create');
+        const ui = useUIStore.getState();
+        ui.requestLeaveEdit(ui.startCreatePrompt);
       },
       shortcut: 'Cmd+N',
       category: 'action',
@@ -104,7 +105,8 @@ export function CommandPalette() {
       icon: 'description',
       action: () => {
         closeCommandPalette();
-        useUIStore.getState().setSelectedPrompt(prompt.id);
+        const ui = useUIStore.getState();
+        ui.requestLeaveEdit(() => ui.openPromptDetail(prompt.id));
       },
       category: 'prompt' as const,
     }));

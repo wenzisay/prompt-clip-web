@@ -57,6 +57,22 @@ export function PromptGrid({ isLoading = false }: PromptGridProps) {
     rowVirtualizer.measure();
   }, [columnCount, rowCount, rowVirtualizer]);
 
+  // 从两栏回到网格时，滚到刚才看的那张卡片。
+  // 列数由 ResizeObserver 测出，可能晚于首次渲染，所以列数变化后再滚一次；用户一滚动就停止。
+  const restorePromptIdRef = useRef<string | null>(useUIStore.getState().selectedPromptId);
+  useEffect(() => {
+    const targetId = restorePromptIdRef.current;
+    if (!targetId) return;
+    const index = filteredPrompts.findIndex((prompt) => prompt.id === targetId);
+    if (index < 0) return;
+    const row = Math.floor(index / columnCount);
+    const rowStart = rowVirtualizer.measurementsCache[row]?.start ?? row * ESTIMATED_ROW_HEIGHT;
+    rowVirtualizer.scrollToOffset(rowStart + row * ROW_GAP, { align: 'start' });
+  }, [columnCount, filteredPrompts, rowVirtualizer]);
+  const stopScrollRestore = () => {
+    restorePromptIdRef.current = null;
+  };
+
   const handleBatchDelete = async () => {
     if (!workspace || selectedPromptIds.length === 0) return;
     const confirmed = window.confirm(t.app.batchDeleteConfirm(selectedPromptIds.length));
@@ -146,6 +162,9 @@ export function PromptGrid({ isLoading = false }: PromptGridProps) {
           scrollRef.current = node;
         }}
         className="prompt-card-virtual-scroll flex-1 min-h-0 overflow-y-auto"
+        onWheel={stopScrollRestore}
+        onTouchStart={stopScrollRestore}
+        onMouseDown={stopScrollRestore}
       >
         <div
           style={{ height: totalHeight, position: 'relative' }}
