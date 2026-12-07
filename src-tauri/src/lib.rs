@@ -482,11 +482,23 @@ mod tests {
         app_lifecycle_action, centered_window_position, is_safe_bundle_identifier,
         paste_permission_action, quick_search_app_visibility_action,
         quick_search_paste_visibility_action, quick_search_toggle_action,
-        should_hide_main_for_quick_search, tray_icon_uses_template, window_lifecycle_action,
+        should_hide_main_for_quick_search, tray_icon_uses_template, validate_external_url,
+        window_lifecycle_action,
         AppLifecycleAction, AppLifecycleEvent, PastePermissionAction,
         QuickSearchAppVisibilityAction, QuickSearchPasteVisibilityAction, QuickSearchToggleAction,
         WindowLifecycleAction, WindowLifecycleEvent,
     };
+
+    #[test]
+    fn should_validate_external_urls() {
+        assert_eq!(
+            validate_external_url("https://github.com/wenzisay/prompt-clip-web/releases/latest"),
+            Ok("https://github.com/wenzisay/prompt-clip-web/releases/latest")
+        );
+        assert!(validate_external_url("file:///etc/passwd").is_err());
+        assert!(validate_external_url("javascript:alert(1)").is_err());
+        assert!(validate_external_url("https://example.com/a b").is_err());
+    }
 
     #[test]
     fn should_hide_to_tray_when_window_close_is_requested() {
@@ -980,6 +992,37 @@ fn check_paste_permission() -> bool {
     is_paste_permission_granted()
 }
 
+/// 校验允许由系统浏览器打开的外部链接，仅允许 http/https，避免误传本地路径或非法协议。
+fn validate_external_url(url: &str) -> Result<&str, String> {
+    let trimmed = url.trim();
+    if !(trimmed.starts_with("https://") || trimmed.starts_with("http://")) {
+        return Err("仅支持打开 http/https 链接".to_string());
+    }
+    if trimmed.chars().any(|ch| ch.is_whitespace() || ch.is_control()) {
+        return Err("链接包含非法字符".to_string());
+    }
+    Ok(trimmed)
+}
+
+/// 调用系统默认浏览器打开外部链接。
+#[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    let validated = validate_external_url(&url)?;
+
+    #[cfg(target_os = "macos")]
+    let result = std::process::Command::new("open").arg(validated).spawn();
+
+    #[cfg(target_os = "windows")]
+    let result = std::process::Command::new("rundll32")
+        .args(["url.dll,FileProtocolHandler", validated])
+        .spawn();
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let result = std::process::Command::new("xdg-open").arg(validated).spawn();
+
+    result.map(|_| ()).map_err(|error| error.to_string())
+}
+
 /// 打开系统无障碍设置面板（macOS），引导用户授权。
 #[tauri::command]
 fn open_accessibility_settings() {
@@ -1003,6 +1046,7 @@ pub fn run() {
             show_main_window(app);
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_fs::init())
         // fs must be registered before persisted-scope so selected paths can be restored.
         .plugin(tauri_plugin_persisted_scope::init())
@@ -1018,6 +1062,10 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
+            #[cfg(desktop)]
+            app.handle()
+                .plugin(tauri_plugin_updater::Builder::new().build())?;
+
             let menu = MenuBuilder::new(app)
                 .text(SHOW_MENU_ID, "显示")
                 .text(QUIT_MENU_ID, "退出")
@@ -1142,6 +1190,7 @@ pub fn run() {
             quick_search_paste,
             check_paste_permission,
             open_accessibility_settings,
+            open_external_url,
             webdav::webdav_delete,
             webdav::webdav_delete_password,
             webdav::webdav_list,

@@ -59,9 +59,21 @@ export function ToastHost() {
                 info
               </span>
             )}
-            <p className="min-w-0 flex-1 whitespace-pre-line break-words leading-5">
-              {toast.message}
-            </p>
+            <div className="min-w-0 flex-1">
+              <p className="whitespace-pre-line break-words leading-5">{toast.message}</p>
+              {toast.action && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    toast.action?.onClick();
+                    removeToast(toast.id);
+                  }}
+                  className="mt-1.5 inline-flex items-center text-xs font-semibold text-accent underline underline-offset-2 transition hover:opacity-80"
+                >
+                  {toast.action.label}
+                </button>
+              )}
+            </div>
             <button
               type="button"
               onClick={() => removeToast(toast.id)}

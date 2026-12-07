@@ -30,15 +30,16 @@ import { usePromptStore } from '@/stores/promptStore';
 import { useTagStore } from '@/stores/tagStore';
 import { useUIStore } from '@/stores/uiStore';
 import { useMetadataRepairStore } from '@/stores/metadataRepairStore';
+import { useUpdaterStore } from '@/stores/updaterStore';
+import type { SettingsTab } from '@/types/ui';
+import { AppUpdateCard } from './AppUpdateCard';
 import { BackupSettings } from './BackupSettings';
-
-type SettingsTab = 'general' | 'backup' | 'about';
 
 const RETENTION_DAY_OPTIONS = [7, 30, 90, 180, 365];
 const MAX_METADATA_ISSUE_PREVIEW_COUNT = 1000;
 
 export function SettingsModal() {
-  const { modalType, closeModal, addToast } = useUIStore();
+  const { modalType, settingsInitialTab, closeModal, addToast } = useUIStore();
   const { workspace } = useFileStore();
   const { locale, t } = useTranslation();
   const setPrompts = usePromptStore((state) => state.setPrompts);
@@ -49,6 +50,7 @@ export function SettingsModal() {
   const setFileWatchingEnabled = useSettingsStore(
     (state) => state.setFileWatchingEnabled
   );
+  const setAutoCheckUpdate = useSettingsStore((state) => state.setAutoCheckUpdate);
   const setStoredHistorySettings = useSettingsStore((state) => state.setHistorySettings);
   const detectedMetadataResult = useMetadataRepairStore((state) => state.result);
   const [activeTab, setActiveTab] = useState<SettingsTab>('general');
@@ -64,7 +66,12 @@ export function SettingsModal() {
   const isOpen = modalType === 'settings';
 
   useEffect(() => {
-    if (!isOpen || !workspace) return;
+    if (!isOpen) return;
+
+    setActiveTab(settingsInitialTab);
+    setMetadataScanResult(detectedMetadataResult);
+
+    if (!workspace) return;
 
     let isCurrent = true;
     const currentWorkspace = workspace;
@@ -84,14 +91,12 @@ export function SettingsModal() {
       }
     }
 
-    setActiveTab('general');
-    setMetadataScanResult(detectedMetadataResult);
     void loadSettings();
 
     return () => {
       isCurrent = false;
     };
-  }, [detectedMetadataResult, isOpen, setStoredHistorySettings, workspace]);
+  }, [detectedMetadataResult, isOpen, setStoredHistorySettings, settingsInitialTab, workspace]);
 
   const handleSave = async () => {
     if (!workspace) return;
@@ -212,6 +217,7 @@ export function SettingsModal() {
           setHistorySettings(DEFAULT_HISTORY_SETTINGS);
           setShareAuthorName('');
           setFileWatchingEnabled(false);
+          setAutoCheckUpdate(true);
         }}
         onSave={handleSave}
         onScanMetadata={handleScanMetadata}
@@ -263,6 +269,10 @@ export function SettingsModalContent({
   onSelectTab,
 }: SettingsModalContentProps) {
   const t = messages[locale];
+  const hasAppUpdate = useUpdaterStore(
+    (state) => state.availableUpdate !== null || state.status === 'ready'
+  );
+  const showAboutUpdateDot = isTauriRuntime() && hasAppUpdate;
 
   return (
     <div className="-mx-6 -my-4 flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -284,6 +294,7 @@ export function SettingsModalContent({
             icon="info"
             label={t.settings.aboutTab}
             isActive={activeTab === 'about'}
+            hasBadge={showAboutUpdateDot}
             onClick={() => onSelectTab('about')}
           />
         </nav>
@@ -332,10 +343,17 @@ interface SettingsTabButtonProps {
   icon: string;
   label: string;
   isActive: boolean;
+  hasBadge?: boolean;
   onClick: () => void;
 }
 
-function SettingsTabButton({ icon, label, isActive, onClick }: SettingsTabButtonProps) {
+function SettingsTabButton({
+  icon,
+  label,
+  isActive,
+  hasBadge = false,
+  onClick,
+}: SettingsTabButtonProps) {
   return (
     <button
       type="button"
@@ -347,7 +365,14 @@ function SettingsTabButton({ icon, label, isActive, onClick }: SettingsTabButton
       `}
     >
       <span className="material-symbols-outlined text-[20px]">{icon}</span>
-      <span>{label}</span>
+      <span className="flex-1 text-left">{label}</span>
+      {hasBadge && (
+        <span
+          data-testid="settings-about-update-dot"
+          aria-hidden="true"
+          className="h-2 w-2 shrink-0 rounded-full bg-red-500"
+        />
+      )}
     </button>
   );
 }
@@ -1000,6 +1025,8 @@ function AboutSettings({ locale }: { locale: Locale }) {
 
   return (
     <div>
+      <AppUpdateCard locale={locale} />
+
       <div className="mb-6">
         <h3 className="text-lg font-semibold text-fg">{t.settings.aboutTitle}</h3>
         <p className="mt-1 text-sm text-muted">{t.settings.aboutDescription}</p>

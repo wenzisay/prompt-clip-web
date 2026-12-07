@@ -16,6 +16,11 @@ export type ModalType =
   | null;
 
 /**
+ * 设置弹窗标签页
+ */
+export type SettingsTab = 'general' | 'backup' | 'about';
+
+/**
  * 面板状态
  */
 export interface PanelState {
@@ -38,6 +43,16 @@ export type LoadingState = 'idle' | 'loading' | 'success' | 'error';
 export type ToastType = 'success' | 'error' | 'info';
 
 /**
+ * Toast 操作按钮
+ */
+export interface ToastAction {
+  /** 按钮文案 */
+  label: string;
+  /** 点击回调 */
+  onClick: () => void;
+}
+
+/**
  * Toast 消息
  */
 export interface Toast {
@@ -49,6 +64,8 @@ export interface Toast {
   message: string;
   /** 显示时长（毫秒），0 表示不自动关闭 */
   duration: number;
+  /** 可选操作按钮 */
+  action?: ToastAction;
 }
 
 /**

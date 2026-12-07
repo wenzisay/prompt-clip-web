@@ -12,6 +12,7 @@ import { usePromptStore } from '@/stores/promptStore';
 import { useSkillStore } from '@/stores/skillStore';
 import { useTagStore } from '@/stores/tagStore';
 import { useUIStore, type AppSection } from '@/stores/uiStore';
+import { useUpdaterStore } from '@/stores/updaterStore';
 import { getSkillAvailabilityForTool } from '@/utils/skillSharedAccess';
 import { useMemo, useState } from 'react';
 
@@ -37,6 +38,10 @@ export function Sidebar({ onSkillSettings, onSelectSection }: SidebarProps) {
     setAgentToolFilter,
   } = useSkillStore();
   const isDesktop = isTauriRuntime();
+  const hasAppUpdate = useUpdaterStore(
+    (state) => state.availableUpdate !== null || state.status === 'ready'
+  );
+  const showUpdateDot = isDesktop && hasAppUpdate;
   const isPromptSection = appSection === 'prompts';
   const installedAgentTools = useMemo(
     () => agentTools.filter((tool) => tool.installed && tool.enabled),
@@ -231,11 +236,22 @@ export function Sidebar({ onSkillSettings, onSelectSection }: SidebarProps) {
                 <button
                   type="button"
                   onClick={() => openModal('settings')}
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-high hover:text-fg"
+                  className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-high hover:text-fg"
                   aria-label={t.app.openSettings}
-                  title={t.settings.title}
+                  title={
+                    showUpdateDot
+                      ? `${t.settings.title} · ${t.settings.update.badgeLabel}`
+                      : t.settings.title
+                  }
                 >
                   <span className="material-symbols-outlined text-[18px]">settings</span>
+                  {showUpdateDot && (
+                    <span
+                      data-testid="settings-update-dot"
+                      aria-hidden="true"
+                      className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-surface-dim"
+                    />
+                  )}
                 </button>
               </div>
             </div>
