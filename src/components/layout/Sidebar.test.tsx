@@ -44,16 +44,33 @@ describe('Sidebar section navigation', () => {
     expect(screen.queryByRole('button', { name: 'Skills' })).toBeNull();
   });
 
-  it('keeps Prompt-only resources and settings in the Prompt section', () => {
+  it('keeps only recycle bin and settings in the Prompt footer', () => {
     render(<Sidebar />);
 
     expect(screen.getByText('Prompt tag tree')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Recycle Bin' })).toBeTruthy();
-    expect(screen.getByText('Data is stored locally')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Expand data folder details' })).toBeNull();
+    expect(screen.queryByText('Data is stored locally')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Open settings' }));
 
     expect(useUIStore.getState().modalType).toBe('settings');
+  });
+
+  it('keeps recycle bin and settings accessible when collapsed', () => {
+    useUpdaterStore.setState({
+      status: 'available',
+      availableUpdate: { version: '1.2.0', currentVersion: '1.1.12' },
+    });
+
+    render(<Sidebar />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+
+    expect(screen.queryByText('Prompt tag tree')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Recycle Bin' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open settings' })).toBeTruthy();
+    expect(screen.getByTestId('settings-update-dot')).toBeTruthy();
   });
 
   it('hides Prompt resources and opens Skill settings in the Skill section', () => {
@@ -64,7 +81,7 @@ describe('Sidebar section navigation', () => {
 
     expect(screen.queryByText('Prompt tag tree')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Recycle Bin' })).toBeNull();
-    expect(screen.queryByText('Data is stored locally')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open settings' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
 
@@ -264,35 +281,5 @@ describe('Sidebar Skills agents list', () => {
     expect(screen.getByRole('button', { name: 'Claude Code' }).getAttribute('title')).toBe('Claude Code');
     // Agents Skills 自身计数为 2
     expect(screen.getByTestId('agent-count-agents-skills').textContent).toBe('2');
-  });
-});
-
-describe('Sidebar unsaved-changes guard', () => {
-  beforeEach(() => {
-    runtime.isDesktop = true;
-    useUIStore.setState({
-      appSection: 'prompts',
-      modalType: null,
-      isDetailOpen: true,
-      selectedPromptId: 'a',
-      detailMode: 'edit',
-      isEditorDirty: true,
-      pendingLeaveAction: null,
-    });
-  });
-
-  afterEach(() => {
-    cleanup();
-    useUIStore.setState({ detailMode: 'view', isEditorDirty: false, pendingLeaveAction: null });
-  });
-
-  it('asks before switching folders while editing with unsaved changes', () => {
-    render(<Sidebar />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Expand data folder details' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Switch folder' }));
-
-    expect(useUIStore.getState().pendingLeaveAction).not.toBeNull();
-    expect(useUIStore.getState().isDetailOpen).toBe(true);
   });
 });

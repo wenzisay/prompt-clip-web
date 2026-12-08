@@ -40,10 +40,12 @@ const MAX_METADATA_ISSUE_PREVIEW_COUNT = 1000;
 
 export function SettingsModal() {
   const { modalType, settingsInitialTab, closeModal, addToast } = useUIStore();
-  const { workspace } = useFileStore();
+  const { workspace, workspaceName, clearWorkspace } = useFileStore();
   const { locale, t } = useTranslation();
   const setPrompts = usePromptStore((state) => state.setPrompts);
+  const clearPrompts = usePromptStore((state) => state.clearPrompts);
   const setTags = useTagStore((state) => state.setTags);
+  const clearTags = useTagStore((state) => state.clearTags);
   const setLocale = useSettingsStore((state) => state.setLocale);
   const shareAuthorName = useSettingsStore((state) => state.shareAuthorName);
   const setShareAuthorName = useSettingsStore((state) => state.setShareAuthorName);
@@ -188,6 +190,17 @@ export function SettingsModal() {
     }
   };
 
+  const handleSwitchDirectory = () => {
+    closeModal();
+    // 编辑中有未保存修改时先确认；切换后回到网格
+    useUIStore.getState().requestLeaveEdit(() => {
+      useUIStore.getState().selectAfterRemoval(null);
+      clearPrompts();
+      clearTags();
+      void clearWorkspace();
+    });
+  };
+
   return (
     <Modal
       isOpen={isOpen}
@@ -208,6 +221,8 @@ export function SettingsModal() {
         locale={locale}
         metadataScanResult={metadataScanResult}
         shareAuthorName={shareAuthorName}
+        workspaceName={workspaceName}
+        workspacePath={workspace?.path}
         onCancel={closeModal}
         onChangeShareAuthorName={setShareAuthorName}
         onChangeLocale={setLocale}
@@ -222,6 +237,7 @@ export function SettingsModal() {
         onSave={handleSave}
         onScanMetadata={handleScanMetadata}
         onSelectTab={setActiveTab}
+        onSwitchFolder={handleSwitchDirectory}
       />
     </Modal>
   );
@@ -237,6 +253,8 @@ interface SettingsModalContentProps {
   locale: Locale;
   metadataScanResult?: PromptMetadataScanResult | null;
   shareAuthorName: string;
+  workspaceName?: string | null;
+  workspacePath?: string;
   onCancel: () => void;
   onChangeShareAuthorName: (shareAuthorName: string) => void;
   onChangeLocale: (locale: Locale) => void;
@@ -246,6 +264,7 @@ interface SettingsModalContentProps {
   onSave: () => void;
   onScanMetadata?: () => void;
   onSelectTab: (tab: SettingsTab) => void;
+  onSwitchFolder?: () => void;
 }
 
 export function SettingsModalContent({
@@ -258,6 +277,8 @@ export function SettingsModalContent({
   locale,
   metadataScanResult = null,
   shareAuthorName,
+  workspaceName = null,
+  workspacePath,
   onCancel,
   onChangeShareAuthorName,
   onChangeLocale,
@@ -267,6 +288,7 @@ export function SettingsModalContent({
   onSave,
   onScanMetadata,
   onSelectTab,
+  onSwitchFolder,
 }: SettingsModalContentProps) {
   const t = messages[locale];
   const hasAppUpdate = useUpdaterStore(
@@ -308,11 +330,14 @@ export function SettingsModalContent({
               locale={locale}
               metadataScanResult={metadataScanResult}
               shareAuthorName={shareAuthorName}
+              workspaceName={workspaceName}
+              workspacePath={workspacePath}
               onChangeLocale={onChangeLocale}
               onChangeShareAuthorName={onChangeShareAuthorName}
               onChange={onChangeHistorySettings}
               onRepairMetadata={onRepairMetadata}
               onScanMetadata={onScanMetadata}
+              onSwitchFolder={onSwitchFolder}
             />
           ) : activeTab === 'backup' ? (
             <BackupSettings locale={locale} />
@@ -384,11 +409,14 @@ interface GeneralSettingsProps {
   locale: Locale;
   metadataScanResult: PromptMetadataScanResult | null;
   shareAuthorName: string;
+  workspaceName: string | null;
+  workspacePath?: string;
   onChangeLocale: (locale: Locale) => void;
   onChangeShareAuthorName: (shareAuthorName: string) => void;
   onChange: (settings: HistoryVersionSettings) => void;
   onRepairMetadata?: () => void;
   onScanMetadata?: () => void;
+  onSwitchFolder?: () => void;
 }
 
 function GeneralSettings({
@@ -398,11 +426,14 @@ function GeneralSettings({
   locale,
   metadataScanResult,
   shareAuthorName,
+  workspaceName,
+  workspacePath,
   onChangeLocale,
   onChangeShareAuthorName,
   onChange,
   onRepairMetadata,
   onScanMetadata,
+  onSwitchFolder,
 }: GeneralSettingsProps) {
   const t = messages[locale];
   const updateHistorySettings = (settings: Partial<HistoryVersionSettings>) => {
@@ -420,6 +451,13 @@ function GeneralSettings({
       </div>
 
       <div className="space-y-4">
+        <WorkspaceSettings
+          locale={locale}
+          workspaceName={workspaceName}
+          workspacePath={workspacePath}
+          onSwitchFolder={onSwitchFolder}
+        />
+
         <div className="rounded-lg border border-border bg-surface p-5 shadow-sm">
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0 flex-1">
@@ -538,6 +576,52 @@ function GeneralSettings({
         />
 
         {isTauriRuntime() && <QuickSearchSettings locale={locale} />}
+      </div>
+    </div>
+  );
+}
+
+function WorkspaceSettings({
+  locale,
+  workspaceName,
+  workspacePath,
+  onSwitchFolder,
+}: {
+  locale: Locale;
+  workspaceName: string | null;
+  workspacePath?: string;
+  onSwitchFolder?: () => void;
+}) {
+  const t = messages[locale];
+  const displayName = workspaceName || t.app.noWorkspace;
+
+  return (
+    <div className="rounded-lg border border-border bg-surface p-5 shadow-sm">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <h4 className="text-sm font-semibold text-fg">{t.settings.workspaceTitle}</h4>
+          <p className="mt-1 text-sm text-muted">{t.settings.workspaceDescription}</p>
+        </div>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={onSwitchFolder}
+          aria-label={t.app.switchFolder}
+        >
+          <span className="material-symbols-outlined text-[18px]">drive_folder_upload</span>
+          {t.app.switchFolder}
+        </Button>
+      </div>
+
+      <div className="mt-4 flex items-start gap-2.5 rounded-lg bg-surface-dim px-3.5 py-2.5">
+        <span className="material-symbols-outlined mt-0.5 text-[18px] text-muted">folder</span>
+        <div className="min-w-0 flex-1">
+          <p className="break-all text-sm font-medium text-fg">{displayName}</p>
+          {workspacePath && workspacePath !== displayName && (
+            <p className="mt-0.5 break-all text-xs text-muted">{workspacePath}</p>
+          )}
+        </div>
       </div>
     </div>
   );

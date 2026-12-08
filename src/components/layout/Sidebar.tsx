@@ -7,10 +7,7 @@ import { SkillCategoryTree } from '@/components/skill/SkillCategoryTree';
 import { AgentToolIcon } from '@/components/common';
 import { useTranslation } from '@/i18n';
 import { isTauriRuntime } from '@/services/fileRepository/tauriFileRepository';
-import { useFileStore } from '@/stores/fileStore';
-import { usePromptStore } from '@/stores/promptStore';
 import { useSkillStore } from '@/stores/skillStore';
-import { useTagStore } from '@/stores/tagStore';
 import { useUIStore, type AppSection } from '@/stores/uiStore';
 import { useUpdaterStore } from '@/stores/updaterStore';
 import { getSkillAvailabilityForTool } from '@/utils/skillSharedAccess';
@@ -26,10 +23,6 @@ export function Sidebar({ onSkillSettings, onSelectSection }: SidebarProps) {
   // const { tagTree } = useTagStore();
   const { t } = useTranslation();
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const [isStorageExpanded, setIsStorageExpanded] = useState(false);
-  const { workspaceName, clearWorkspace } = useFileStore();
-  const { clearPrompts } = usePromptStore();
-  const { clearTags } = useTagStore();
   const { appSection, openModal, setAppSection } = useUIStore();
   const {
     skills,
@@ -67,16 +60,6 @@ export function Sidebar({ onSkillSettings, onSelectSection }: SidebarProps) {
   }, [skills, installedAgentTools, agentTools]);
   // 切换 section：外部传入处理器时用之（用于未保存修改确认），否则直接切换
   const selectSection = onSelectSection ?? setAppSection;
-
-  const handleSwitchDirectory = () => {
-    // 编辑中有未保存修改时先确认；切换后回到网格
-    useUIStore.getState().requestLeaveEdit(() => {
-      useUIStore.getState().selectAfterRemoval(null);
-      clearPrompts();
-      clearTags();
-      void clearWorkspace();
-    });
-  };
 
   return (
     <aside
@@ -202,93 +185,52 @@ export function Sidebar({ onSkillSettings, onSelectSection }: SidebarProps) {
 
       {isCollapsed && <div className="flex-1" />}
 
-      {/* 回收站入口 */}
-      {!isCollapsed && isPromptSection && (
-        <div className="px-3 py-2 border-t border-border">
+      {/* Prompt 区底部：回收站与设置（与 Skills 区底栏高度对齐） */}
+      {isPromptSection && (
+        <div
+          className={`border-t border-border p-3 ${
+            isCollapsed ? 'flex flex-col items-center gap-1' : 'flex items-center gap-1'
+          }`}
+        >
           <button
             type="button"
             onClick={() => openModal('recycleBin')}
             aria-label={t.recycle.title}
-            className="w-full flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-surface-dim transition-colors text-left"
+            title={isCollapsed ? t.recycle.title : undefined}
+            className={`flex h-10 items-center rounded-lg text-muted transition-colors hover:bg-surface-dim hover:text-fg ${
+              isCollapsed
+                ? 'w-full justify-center'
+                : 'min-w-0 flex-1 gap-3 px-3 text-left'
+            }`}
           >
-            <span className="material-symbols-outlined text-muted">delete</span>
-            <span className="text-sm text-fg">{t.recycle.title}</span>
-          </button>
-        </div>
-      )}
-
-      {/* 底部状态 */}
-      {!isCollapsed && isPromptSection && (
-        <div className="px-3 py-3 border-t border-border">
-          <div className="rounded-lg border border-border bg-surface-dim px-3 py-2">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs text-muted">{t.app.localStorage}</p>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setIsStorageExpanded((expanded) => !expanded)}
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-high hover:text-fg"
-                  aria-label={
-                    isStorageExpanded ? t.app.collapseStorage : t.app.expandStorage
-                  }
-                  aria-expanded={isStorageExpanded}
-                >
-                  <span className="material-symbols-outlined text-[18px]">
-                    {isStorageExpanded ? 'expand_more' : 'chevron_right'}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openModal('settings')}
-                  className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-high hover:text-fg"
-                  aria-label={t.app.openSettings}
-                  title={
-                    showUpdateDot
-                      ? `${t.settings.title} · ${t.settings.update.badgeLabel}`
-                      : t.settings.title
-                  }
-                >
-                  <span className="material-symbols-outlined text-[18px]">settings</span>
-                  {showUpdateDot && (
-                    <span
-                      data-testid="settings-update-dot"
-                      aria-hidden="true"
-                      className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-surface-dim"
-                    />
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {isStorageExpanded && (
-              <div className="mt-2 border-t border-border pt-2">
-                <div className="flex items-start gap-2">
-                  <span className="material-symbols-outlined mt-0.5 text-[18px] text-muted">
-                    folder
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p
-                      className="truncate text-sm font-medium text-fg"
-                      title={workspaceName || t.app.noWorkspace}
-                    >
-                      {workspaceName || t.app.noWorkspace}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleSwitchDirectory}
-                  className="mt-2 flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-border bg-surface text-xs font-medium text-fg transition-colors hover:bg-surface-high"
-                  aria-label={t.app.switchFolder}
-                >
-                  <span className="material-symbols-outlined text-[16px]">
-                    drive_folder_upload
-                  </span>
-                  <span>{t.app.switchFolder}</span>
-                </button>
-              </div>
+            <span className="material-symbols-outlined text-[20px]">delete</span>
+            {!isCollapsed && (
+              <span className="truncate text-sm font-medium">{t.recycle.title}</span>
             )}
-          </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openModal('settings')}
+            className={`relative flex h-10 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-dim hover:text-fg ${
+              isCollapsed ? 'w-full' : 'w-10'
+            }`}
+            aria-label={t.app.openSettings}
+            title={
+              showUpdateDot
+                ? `${t.settings.title} · ${t.settings.update.badgeLabel}`
+                : t.settings.title
+            }
+          >
+            <span className="material-symbols-outlined text-[20px]">settings</span>
+            {showUpdateDot && (
+              <span
+                data-testid="settings-update-dot"
+                aria-hidden="true"
+                className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-surface"
+              />
+            )}
+          </button>
         </div>
       )}
 

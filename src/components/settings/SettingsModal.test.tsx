@@ -6,7 +6,9 @@ import {
   DEFAULT_QUICK_SEARCH_SHORTCUT,
   useSettingsStore,
 } from '@/stores/settingsStore';
-import { SettingsModalContent } from './SettingsModal';
+import { useFileStore } from '@/stores/fileStore';
+import { useUIStore } from '@/stores/uiStore';
+import { SettingsModal, SettingsModalContent } from './SettingsModal';
 
 const invokeMock = vi.hoisted(() => vi.fn());
 const onFocusChangedMock = vi.hoisted(() => vi.fn());
@@ -65,6 +67,18 @@ describe('SettingsModal', () => {
       quickSearchShortcut: DEFAULT_QUICK_SEARCH_SHORTCUT,
       shareAuthorName: '',
     });
+    useFileStore.setState({
+      workspace: null,
+      workspaceName: null,
+      isAuthorized: false,
+    });
+    useUIStore.setState({
+      modalType: null,
+      detailMode: 'view',
+      isDetailOpen: false,
+      isEditorDirty: false,
+      pendingLeaveAction: null,
+    });
   });
 
   it('renders general and about sections', () => {
@@ -92,6 +106,8 @@ describe('SettingsModal', () => {
 
     expect(markup).toContain('通用');
     expect(markup).toContain('关于');
+    expect(markup).toContain('数据目录');
+    expect(markup).toContain('切换文件夹');
     expect(markup).toContain('历史版本');
     expect(markup).toContain('文件夹维护');
     expect(markup).toContain('语言');
@@ -280,6 +296,8 @@ describe('SettingsModal', () => {
 
     expect(markup).toContain('General');
     expect(markup).toContain('About');
+    expect(markup).toContain('Data folder');
+    expect(markup).toContain('Switch folder');
     expect(markup).toContain('Language');
     expect(markup).toContain('Share author');
     expect(markup).toContain('value="Alex"');
@@ -368,5 +386,61 @@ describe('SettingsModal', () => {
     });
 
     expect(await screen.findByText(/已授权/)).toBeTruthy();
+  });
+
+  it('displays workspace folder details and delegates switch folder action', () => {
+    const onSwitchFolder = vi.fn();
+    const noop = vi.fn();
+    render(
+      <SettingsModalContent
+        activeTab="general"
+        historySettings={{ enabled: false, retentionDays: 30 }}
+        isSaveDisabled={false}
+        isSaving={false}
+        locale="zh-CN"
+        shareAuthorName=""
+        workspaceName="R-AI-Prompts"
+        workspacePath="/Users/demo/R-AI-Prompts"
+        onCancel={noop}
+        onChangeShareAuthorName={noop}
+        onChangeLocale={noop}
+        onChangeHistorySettings={noop}
+        onReset={noop}
+        onSave={noop}
+        onSelectTab={noop}
+        onSwitchFolder={onSwitchFolder}
+      />
+    );
+
+    expect(screen.getByText('R-AI-Prompts')).toBeTruthy();
+    expect(screen.getByText('/Users/demo/R-AI-Prompts')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '切换文件夹' }));
+    expect(onSwitchFolder).toHaveBeenCalledOnce();
+  });
+
+  it('closes settings and asks before switching folders while editing with unsaved changes', () => {
+    useSettingsStore.setState({ locale: 'en-US' });
+    useFileStore.setState({
+      workspaceName: 'R-AI-Prompts',
+      workspace: { id: 'ws-1', name: 'R-AI-Prompts', platform: 'web' },
+      isAuthorized: true,
+    });
+    useUIStore.setState({
+      modalType: 'settings',
+      isDetailOpen: true,
+      selectedPromptId: 'a',
+      detailMode: 'edit',
+      isEditorDirty: true,
+      pendingLeaveAction: null,
+    });
+
+    render(<SettingsModal />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Switch folder' }));
+
+    expect(useUIStore.getState().modalType).toBeNull();
+    expect(useUIStore.getState().pendingLeaveAction).not.toBeNull();
+    expect(useUIStore.getState().isDetailOpen).toBe(true);
   });
 });

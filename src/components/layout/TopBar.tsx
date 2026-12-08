@@ -2,7 +2,6 @@
  * 顶部栏组件
  */
 
-import { useFileStore } from '@/stores/fileStore';
 import { useUIStore } from '@/stores/uiStore';
 import { usePromptStore } from '@/stores/promptStore';
 import { IconButton } from '@/components/common';
@@ -28,7 +27,6 @@ export function getCommandPaletteShortcutKeyParts(platform: string): ShortcutKey
 
 export function TopBar() {
   const { t } = useTranslation();
-  const { workspaceName } = useFileStore();
   const { openCommandPalette, openModal } = useUIStore();
   const { filter } = usePromptStore();
   const [searchQuery, setSearchQuery] = useState(filter.searchQuery || '');
@@ -50,20 +48,9 @@ export function TopBar() {
   }, [filter.searchQuery, searchQuery]);
 
   return (
-    <header className="h-14 bg-surface border-b border-border flex items-center gap-4 px-4">
-      {/* 左侧：目录信息 */}
-      <div className="flex items-center gap-3 shrink-0">
-        <div className="flex items-center gap-2 text-muted">
-          <span className="material-symbols-outlined text-lg">folder</span>
-          <span className="text-sm truncate max-w-[200px]">
-            {workspaceName || t.app.noWorkspace}
-          </span>
-        </div>
-
-      </div>
-
-      {/* 搜索框 */}
-      <div className="w-[min(560px,42vw)] max-w-[560px]">
+    <header className="h-14 bg-surface border-b border-border flex items-center gap-4 px-6">
+      {/* 搜索框（与下方筛选栏和内容区左对齐） */}
+      <div className="min-w-0 flex-1 max-w-[560px]">
         <div className="relative flex h-10 items-center rounded-xl border border-[rgba(113,119,134,0.14)] bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-colors focus-within:border-[rgba(113,119,134,0.24)] focus-within:shadow-[0_1px_2px_rgba(16,24,40,0.04),0_0_0_4px_rgba(0,88,188,0.05)]">
           <span className="material-symbols-outlined pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[22px] text-muted">
             search
